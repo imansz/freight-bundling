@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freight bundling explained</title>
+<meta name="claude:search" content="An interactive, step-by-step explainer of a freight bundling algorithm on a map of Europe. Step through 40 part-load truck orders: H3 hexagon indexing, candidate pairs, routing a pair, EU driver-hours breaks, a greedy savings merge, and an exact set-partitioning optimiser. A KPI strip (trucks, cost, km, CO2, truck fill, detour) updates with each plan. Map with hexagons and routes beside a panel of controls and bar charts, like a transit-authority infographic.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1a17);--ink:light-dark(#10201c,#e8f1ec);--mute:light-dark(#5b6b66,#9fb3ab);
+--green:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--rule:light-dark(#d9e2dd,#24403a);
+--land:light-dark(#eef2ec,#142c27);--border:light-dark(#c9d3cd,#2b4a43);--sea:light-dark(#ffffff,#0b1a17);
+--hexo:light-dark(#0b8a73,#3cc9a8);--hexd:light-dark(#2f6fd1,#7fb0ff);--hexc:light-dark(#e6b800,#f2d14b);
+--arrow:light-dark(#8a9a94,#6f8a82);--panel:light-dark(#f5f8f3,#10251f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;line-height:1.05;margin:0}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--green);color:#fff}
+header h1{font-size:clamp(32px,4.6vw,52px);max-width:22ch}
+header p{max-width:66ch;color:var(--lime);margin:14px 0 0}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:28px;border-top:1px solid #ffffff40}
+.figs div{padding:14px 14px 4px 0}
+.figs b{display:block;font:700 clamp(26px,3.4vw,40px)/1.1 "Inter Tight",sans-serif}
+.figs span{font-size:14px;color:var(--lime)}
+.figs .hot b{color:var(--coral)}
+@media(max-width:640px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+nav.steps{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px}
+nav.steps button{flex:none;font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--border);background:var(--bg);color:var(--ink);cursor:pointer}
+nav.steps button[aria-current=step]{background:var(--green);color:#fff;border-color:var(--green)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.stage{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(16px,2.5vw,32px);align-items:start}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}}
+.map{background:var(--sea);border:1px solid var(--rule);border-radius:10px;overflow:hidden;position:relative}
+.map svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.panel h2{font-size:clamp(24px,2.6vw,32px)}
+.panel .lede{color:var(--mute);margin:10px 0 16px}
+.panel p{margin:0 0 12px}
+.nav2{display:flex;gap:8px;margin-top:18px}
+.nav2 button,.ctl button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.nav2 button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+.nav2 button:disabled{opacity:.4;cursor:default}
+.bars{display:grid;gap:8px;margin:12px 0}
+.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr) 5.5em;gap:8px;align-items:center;font-size:14px}
+.bar .t{background:var(--panel);border-radius:4px;height:22px;overflow:hidden}
+.bar .f{height:100%;background:var(--arrow)}
+.bar .f.g{background:var(--green)}.bar .f.c{background:var(--coral)}
+:root:not([data-theme=light]) .bar .f.g{background:light-dark(var(--green),#3cc9a8)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums}
+.chk{list-style:none;padding:0;margin:10px 0;display:grid;gap:6px;font-size:15px}
+.chk li{display:grid;grid-template-columns:1.4em minmax(0,1fr);gap:6px}
+.chk li::before{content:"✓";color:var(--hexo);font-weight:700}
+.chk li.no::before{content:"✗";color:var(--coral)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.ctl label{font-size:14px;color:var(--mute)}
+select,input[type=range]{font:16px Inter,sans-serif;min-height:44px;color:var(--ink);background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:0 8px;max-width:100%}
+input[type=range]{width:100%;padding:0;accent-color:var(--green)}
+.seg button{border-radius:0;margin:0}
+.seg{display:flex;flex-wrap:wrap;gap:0;margin:12px 0}
+.seg button{min-height:44px;padding:0 14px;border:1px solid var(--border);background:var(--bg);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0}
+.seg button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.note{font-size:14px;color:var(--mute)}
+.card{background:var(--panel);border-radius:10px;padding:12px 14px;margin:12px 0;font-size:15px}
+.card b{font-family:"Inter Tight",sans-serif}
+.ok{color:light-dark(#0b7a63,#3cc9a8);font-weight:600}.bad{color:var(--coral);font-weight:600}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px;align-items:center;font-size:14px}
+.gtrack{position:relative;height:22px;background:var(--panel);border-radius:4px}
+.gtrack i{position:absolute;top:0;bottom:0;border-radius:3px}
+.gaxis{position:relative;height:18px;margin-left:calc(5.2em + 8px);font-size:13px;color:var(--mute)}
+.gaxis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.k-drive{background:var(--green)}:root:not([data-theme=light]) .k-drive{background:light-dark(var(--green),#3cc9a8)}
+.k-break{background:var(--hexc)}.k-rest{background:var(--hexd)}.k-load{background:var(--coral)}.k-wait{background:var(--arrow)}
+.kpis{margin:0 0 18px;border-top:3px solid var(--ink)}
+.kcap{margin:8px 0 6px;font-size:14px;color:var(--mute)}
+.kgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 16px}
+.kgrid div{padding:6px 0;border-bottom:1px solid var(--rule)}
+.kgrid span{display:block;font-size:13px;color:var(--mute)}
+.kgrid b{font:700 clamp(20px,2.2vw,28px)/1.15 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.kgrid em{font-style:normal;font-size:13px;font-weight:600;margin-left:6px;color:light-dark(#0b7a63,#3cc9a8)}
+.kgrid em.up{color:var(--coral)}
+@media(max-width:640px){.kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.5vw,32px);border-top:3px solid var(--ink);padding-top:18px}
+.how h3{font-size:20px;margin-bottom:6px}
+.how p{margin:0;color:var(--mute);font-size:15px}
+@media(max-width:760px){.how{grid-template-columns:minmax(0,1fr)}}
+footer{border-top:1px solid var(--rule)}
+footer p{margin:0;font-size:14px;color:var(--mute)}
+svg text{font-family:Inter,sans-serif}
+.lbl{font-size:17px;font-weight:500;fill:var(--mute);paint-order:stroke;stroke:var(--sea);stroke-width:3px;stroke-opacity:.8}
+.stopn{font:700 14px Inter,sans-serif;fill:#fff}
+@media(prefers-reduced-motion:no-preference){.map path.route{transition:opacity .25s}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>How 40 truck orders fit on 15 trucks</h1>
+    <p>A step-by-step look at the freight-bundling algorithm on one small example: 40 part loads across western Europe over two days. Each step below shows what the code does and why. All orders are synthetic.</p>
+    <div class="figs" id="figs">
+      <div><b>40</b><span>trucks if every order goes alone</span></div>
+      <div><b id="f-g">21</b><span>after the greedy merge</span></div>
+      <div><b id="f-o">18</b><span>H3 optimiser (seconds at scale)</span></div>
+      <div class="hot"><b id="f-e">15</b><span>true optimum (every pair and triple)</span></div>
+    </div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <nav class="steps" id="steps" aria-label="Steps"></nav>
+    <div class="kpis"><p class="kcap" id="kcap"></p><div class="kgrid" id="kpis"></div></div>
+    <div class="stage">
+      <div class="map"><svg id="map" role="img" aria-label="Map of the orders and bundles"></svg></div>
+      <div class="panel" id="panel" aria-live="polite"></div>
+    </div>
+  </div>
+</main>
+
+<section class="band" style="background:var(--panel)">
+  <div class="wrap how">
+    <div><h3>Prune with H3</h3><p>Hexagon indexes find the few pairs worth routing: same lane, along the way, or a return trip. On 2,000 orders this routes 14% of pairs, runs 6x faster and keeps 97% of the saving.</p></div>
+    <div><h3>Route exactly, with real rules</h3><p>Each small bundle is routed by trying every legal stop order, checking truck capacity, pickup windows, detours and EU driver breaks and rests. Road distances can come from OSRM.</p></div>
+    <div><h3>Merge, then optimise</h3><p>A greedy merge gives a fast, explainable plan. A set-partitioning model solved with HiGHS then picks the cheapest combination of bundles and proves how close it is.</p></div>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap"><p>Synthetic data from a gravity model over 20 European freight hubs. Distances are straight-line × 1.25 here; costs are €1.60 per km plus €120 per truck. Code: freightbundle (Python, h3, scipy/HiGHS).</p></div></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const eur = x => "€" + Math.round(x).toLocaleString("en-GB");
+const NS = "http://www.w3.org/2000/svg";
+const PAL = ["#e4572e","#2f6fd1","#0b8a73","#b5179e","#e6a100","#5a4fcf","#d1495b","#00a6a6","#8a5a00","#6a994e","#c44536","#3a86ff","#ff006e","#2a9d8f","#9c6644","#7b2cbf","#f4a261","#118ab2"];
+
+let D, LAND, S = { step: 0, sel: null, pair: 0, g: 8, sol: "h3" };
+const hot = window.claude?.hot;
+
+const W = 1000, B = { lng0: 0.6, lng1: 15.8, lat0: 44.5, lat1: 54.4 };
+const merc = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
+const K = W / (B.lng1 - B.lng0);
+const H = Math.round((merc(B.lat1) - merc(B.lat0)) * 180 / Math.PI * K);
+const P = ([lat, lng]) => [(lng - B.lng0) * K, (merc(B.lat1) - merc(lat)) * 180 / Math.PI * K];
+const pt = p => P(p).map(v => v.toFixed(1)).join(",");
+
+const svg = $("map");
+svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function base() {
+  svg.textContent = "";
+  const defs = el("defs", {}, svg);
+  [["ah", "var(--arrow)"], ["ahk", "var(--ink)"]].forEach(([id, c]) => {
+    const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: c }, m);
+  });
+  const g = el("g", {}, svg);
+  for (const ring of LAND) el("path", { d: "M" + ring.map(pt).join("L") + "Z", fill: "var(--land)", stroke: "var(--border)", "stroke-width": .8 }, g);
+  return g;
+}
+
+function hubs(layer) {
+  for (const [n, lat, lng] of D.hubs) {
+    const [x, y] = P([lat, lng]);
+    el("circle", { cx: x, cy: y, r: 3.5, fill: "var(--mute)" }, layer);
+    const t = el("text", { x: x + 6, y: y - 6, class: "lbl" }, layer);
+    t.textContent = n;
+  }
+}
+
+function hex(cells, fill, op, layer) {
+  for (const c of cells) el("path", { d: "M" + c.map(pt).join("L") + "Z", fill, "fill-opacity": op, stroke: fill, "stroke-opacity": .55, "stroke-width": .8 }, layer);
+}
+
+function arrow(o, layer, { color = "var(--arrow)", w = 2, op = .8, marker = "ah", click = true } = {}) {
+  const [x1, y1] = P(o.o), [x2, y2] = P(o.d);
+  el("line", { x1, y1, x2, y2, stroke: color, "stroke-width": w, "stroke-opacity": op, "marker-end": `url(#${marker})` }, layer);
+  el("circle", { cx: x1, cy: y1, r: 3.6, fill: color, "fill-opacity": op }, layer);
+  if (click) {
+    const hit = el("line", { x1, y1, x2, y2, stroke: "transparent", "stroke-width": 14, style: "cursor:pointer" }, layer);
+    hit.addEventListener("click", () => { S.sel = o.id; render(); });
+    const tt = el("title", {}, hit); tt.textContent = `Order ${o.id}: ${o.from} → ${o.to}`;
+  }
+}
+
+function route(b, color, layer, numbered = true, w = 4) {
+  const O = byId;
+  const pts = b.stops.map(([k, id]) => k === "P" ? O[id].o : O[id].d);
+  el("path", { class: "route", d: "M" + pts.map(pt).join("L"), fill: "none", stroke: color, "stroke-width": w, "stroke-linejoin": "round", "stroke-linecap": "round" }, layer);
+  if (!numbered) {
+    for (const [i, [k]] of b.stops.entries()) {
+      const [x, y] = P(pts[i]);
+      el("circle", { cx: x, cy: y, r: 4.5, fill: color, stroke: "var(--sea)", "stroke-width": 1.2 }, layer);
+    }
+    return;
+  }
+  b.stops.forEach(([k, id], i) => {
+    const [x, y] = P(pts[i]);
+    const d = k === "P" ? `M${x},${y - 15} L${x + 13},${y + 9} L${x - 13},${y + 9}Z` : `M${x},${y + 15} L${x + 13},${y - 9} L${x - 13},${y - 9}Z`;
+    el("path", { d, fill: color, stroke: "var(--sea)", "stroke-width": 1.5 }, layer);
+    const t = el("text", { x, y: y + (k === "P" ? 6 : 1), "text-anchor": "middle", class: "stopn" }, layer);
+    t.textContent = i + 1;
+  });
+}
+
+let byId = {};
+
+
+function single(o) { return { ids: [o.id], cost: o.alone, km: o.km, tkm: o.kg / 1000 * o.km, lm_km: o.ldm * o.km, empty_km: 0, excess_km: 0, direct_km: o.km }; }
+function kpi(list) {
+  const sum = k => list.reduce((a, b) => a + (b[k] || 0), 0);
+  const km = sum("km") || 1, n = list.reduce((a, b) => a + b.ids.length, 0);
+  return { trucks: list.length, cost: sum("cost"), km, co2: 0, ot: n / list.length,
+    wf: 100 * sum("tkm") / (D.truck.max_weight_kg / 1000 * km), ff: 100 * sum("lm_km") / (D.truck.max_ldm * km),
+    det: 100 * sum("excess_km") / Math.max(1, sum("direct_km")), emp: 100 * sum("empty_km") / km };
+}
+function planForStep() {
+  if (S.step === 5) return [`Greedy plan after ${S.g} of ${D.greedy_log.length} merge attempts`, greedyState(S.g)];
+  if (S.step === 6) return [{ greedy: "Greedy plan", h3: "H3 optimiser plan", exact: "True optimum" }[S.sol], { greedy: D.greedy, h3: D.optimal, exact: D.exact }[S.sol]];
+  return ["Every order on its own truck (the starting point)", D.orders.map(single)];
+}
+function kpis() {
+  const [name, list] = planForStep(), k = kpi(list), a = kpi(D.orders.map(single));
+  const pct = (x, y) => Math.round(100 * (x - y) / y);
+  const d = (x, y, unit = "%", lowGood = true) => {
+    const v = unit === "%" ? pct(x, y) : +(x - y).toFixed(1);
+    if (!v) return "";
+    const good = lowGood ? v < 0 : v > 0;
+    return `<em class="${good ? "" : "up"}">${v > 0 ? "+" : ""}${v}${unit === "%" ? "%" : " pts"}</em>`;
+  };
+  const co2 = (a.km - k.km) * 0.85 / 1000;
+  const T = [
+    ["Trucks", k.trucks, d(k.trucks, a.trucks)],
+    ["Cost", eur(k.cost), d(k.cost, a.cost)],
+    ["Truck km", Math.round(k.km).toLocaleString("en-GB"), d(k.km, a.km)],
+    ["CO2 saved", co2.toFixed(1) + " t", ""],
+    ["Orders per truck", k.ot.toFixed(1), ""],
+    ["Weight fill", k.wf.toFixed(0) + "%", d(k.wf, a.wf, "pts", false)],
+    ["Floor fill", k.ff.toFixed(0) + "%", d(k.ff, a.ff, "pts", false)],
+    ["Extra km per order", k.det.toFixed(1) + "%", ""],
+  ];
+  $("kcap").textContent = "KPIs for: " + name;
+  $("kpis").innerHTML = T.map(([l, v, x]) => `<div><span>${l}</span><b>${v}</b>${x}</div>`).join("");
+}
+
+const STEPS = [
+  { t: "1. Orders", f: stepOrders },
+  { t: "2. H3 grid", f: stepGrid },
+  { t: "3. Candidates", f: stepCand },
+  { t: "4. Route a pair", f: stepPair },
+  { t: "5. Driver hours", f: stepDriver },
+  { t: "6. Greedy merge", f: stepGreedy },
+  { t: "7. Optimiser", f: stepOpt },
+];
+
+function nav() {
+  $("steps").innerHTML = STEPS.map((s, i) => `<button id="st${i}" ${i === S.step ? 'aria-current="step"' : ""}>${s.t}</button>`).join("");
+  STEPS.forEach((_, i) => $("st" + i).addEventListener("click", () => go(i)));
+}
+
+function go(i) { S.step = Math.max(0, Math.min(STEPS.length - 1, i)); try { history.replaceState(null, "", "#step-" + (S.step + 1)); } catch (e) {} render(); $("st" + S.step)?.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+
+function footerNav() {
+  return `<div class="nav2"><button id="prev" ${S.step === 0 ? "disabled" : ""}>Back</button><button id="next" class="primary" ${S.step === STEPS.length - 1 ? "disabled" : ""}>Next step</button></div>`;
+}
+
+function render() {
+  nav();
+  const g = base();
+  const layer = el("g", {}, svg);
+  const top = el("g", {}, svg);
+  const html = STEPS[S.step].f(layer, top);
+  hubs(top);
+  $("panel").innerHTML = html + footerNav();
+  $("prev").addEventListener("click", () => go(S.step - 1));
+  $("next").addEventListener("click", () => go(S.step + 1));
+  STEPS[S.step].bind?.();
+  kpis();
+  hot?.snapshot?.(() => S);
+}
+
+function bar(label, v, max, cls = "") {
+  return `<div class="bar"><span>${label}</span><div class="t"><div class="f ${cls}" style="width:${(100 * v / max).toFixed(1)}%"></div></div><span class="v">${typeof v === "number" && v > 999 ? eur(v) : v}</span></div>`;
+}
+
+function stepOrders(layer) {
+  D.orders.forEach(o => arrow(o, layer, { click: false }));
+  const s = D.summary;
+  return `<h2>Forty orders, forty trucks</h2>
+  <p class="lede">Each arrow is one shipper's part load: a pallet group that fills only part of a 13.6 m trailer. Sent alone, every order needs its own truck.</p>
+  <div class="bars">${bar("Orders", 40, 40)}${bar("Trucks needed", 40, 40)}${bar("Cost alone", s.baseline, s.baseline)}</div>
+  <p>Most trucks run half empty. If two orders travel roughly the same way at roughly the same time, one truck can carry both. The question is which ones, and fast enough for thousands of orders a day.</p>
+  <p class="note">Pickup windows fall over two days. Loads are 0.3 to 20 t.</p>`;
+}
+
+function stepGrid(layer) {
+  const o = byId[S.sel], po = D.per_order[S.sel];
+  D.orders.forEach(x => x.id !== o.id && arrow(x, layer, { op: .35 }));
+  hex(po.corridor, "var(--hexc)", .18, layer);
+  hex(po.origin_cells, "var(--hexo)", .28, layer);
+  hex(po.dest_cells, "var(--hexd)", .38, layer);
+  arrow(o, layer, { color: "var(--ink)", w: 3, op: 1, marker: "ahk" });
+  return `<h2>Put every order on a hexagon grid</h2>
+  <p class="lede">Order ${o.id}: ${esc(o.from)} → ${esc(o.to)}, ${o.kg.toLocaleString("en-GB")} kg, pickup between hour ${o.start} and ${o.end}. Tap any arrow to pick another order.</p>
+  <div class="card"><b style="color:var(--hexo)">Green hexagons</b>: the pickup's cell plus two rings at H3 resolution 4 (cells about 26 km across an edge).</div>
+  <div class="card"><b style="color:var(--hexd)">Blue hexagons</b>: the drop's cell plus one ring at the coarser resolution 3 (about 69 km), since drops can be further apart.</div>
+  <div class="card"><b style="color:light-dark(#9a7b00,#f2d14b)">Yellow corridor</b>: the H3 cells along the straight route, one ring wide. An order whose pickup and drop both fall inside is "on the way".</div>
+  <p class="note">Hexagons have six equal neighbours and near-equal area across Europe, so "within two rings" means roughly the same distance in Milan and Hamburg.</p>`;
+}
+
+function stepCand(layer) {
+  const o = byId[S.sel], po = D.per_order[S.sel], cs = new Set(po.candidates);
+  hex(po.corridor, "var(--hexc)", .12, layer);
+  D.orders.forEach(x => { if (x.id !== o.id && !cs.has(x.id)) arrow(x, layer, { op: .18 }); });
+  D.orders.forEach(x => { if (cs.has(x.id)) arrow(x, layer, { color: "var(--hexo)", w: 2.2, op: .95 }); });
+  arrow(o, layer, { color: "var(--ink)", w: 3, op: 1, marker: "ahk" });
+  const n = D.candidate_pairs, all = D.all_pairs;
+  return `<h2>Only route pairs that could work</h2>
+  <p class="lede">For order ${o.id} the index returns <b>${cs.size}</b> of 39 other orders (green). The rest are never routed.</p>
+  <div class="bars">${bar("All pairs", all, all)}${bar("H3 candidates", n, all, "g")}${bar("Saved money", D.profitable_pairs.length, all, "c")}</div>
+  <p>Three lookups, each a dictionary hit on hexagon ids:</p>
+  <ul class="chk"><li>Same lane: pickups and drops in neighbouring hexagons.</li><li>On the way: the other order sits inside this order's corridor.</li><li>Return trip: the other order starts near where this one ends.</li></ul>
+  <p class="note">Here ${Math.round(100 * n / all)}% of pairs are routed. On 2,000 orders it is 14%, about 6x faster, keeping 97% of the saving.</p>`;
+}
+
+function topPairs() { return D.profitable_pairs.slice(0, 10); }
+
+function stepPair(layer) {
+  const p = topPairs()[S.pair], b = p.bundle;
+  D.orders.forEach(x => !b.ids.includes(x.id) && arrow(x, layer, { op: .18, click: false }));
+  b.ids.forEach(id => arrow(byId[id], layer, { op: .5, click: false, w: 1.2 }));
+  route(b, PAL[0], layer);
+  const A = byId[p.a], Bo = byId[p.b];
+  const together = b.cost, alone = b.alone;
+  const kg = A.kg + Bo.kg, ldm = A.ldm + Bo.ldm;
+  const seq = b.stops.map(([k, id]) => (k === "P" ? "pick up " : "drop ") + id).join(", ");
+  return `<h2>Find the best route for a pair</h2>
+  <p class="lede">Two orders give six legal stop orders (pick up before you drop). The code tries all of them and keeps the cheapest that passes every rule.</p>
+  <div class="ctl"><label for="pairsel">Pair</label><select id="pairsel">${topPairs().map((q, i) => `<option value="${i}" ${i === S.pair ? "selected" : ""}>${esc(byId[q.a].from)}→${esc(byId[q.a].to)} + ${esc(byId[q.b].from)}→${esc(byId[q.b].to)}</option>`).join("")}</select></div>
+  <p>Best order: ${esc(seq)}.</p>
+  <div class="bars">${bar("Two trucks", alone, alone)}${bar("One truck", together, alone, "g")}</div>
+  <p><b class="ok">Saves ${eur(p.saving)}</b> (${Math.round(100 * p.saving / alone)}%).</p>
+  <ul class="chk">
+    <li${kg <= D.truck.max_weight_kg ? "" : ' class="no"'}>Weight on board at most ${(D.truck.max_weight_kg / 1000)} t (here up to ${(kg / 1000).toFixed(1)} t)</li>
+    <li${ldm <= D.truck.max_ldm ? "" : ' class="no"'}>Floor space at most 13.6 loading metres (here ${ldm.toFixed(1)})</li>
+    <li>No order rides more than ${Math.round((D.rules.max_detour - 1) * 100)}% further than direct</li>
+    <li>Every pickup inside its time window, no wait over ${D.rules.max_wait_hours} h</li>
+    <li>EU driver breaks and rests fit (next step)</li>
+  </ul>`;
+}
+STEPS[3].bind = () => $("pairsel").addEventListener("change", e => { S.pair = +e.target.value; render(); });
+
+function stepDriver(layer) {
+  const T = D.timeline, b = T.bundle;
+  D.orders.forEach(x => !b.ids.includes(x.id) && arrow(x, layer, { op: .18, click: false }));
+  route(b, PAL[1], layer);
+  const rows = T.rows, t0 = rows[0][1], t1 = rows[rows.length - 1][2], span = t1 - t0;
+  const kinds = [["drive", "Driving"], ["break", "Break"], ["rest", "Daily rest"], ["load", "Loading"], ["wait", "Waiting"]];
+  const g = kinds.filter(([k]) => rows.some(r => r[0] === k)).map(([k, n]) => `<div class="grow"><span>${n}</span><div class="gtrack">${rows.filter(r => r[0] === k).map(r => `<i class="k-${k}" style="left:${(100 * (r[1] - t0) / span).toFixed(2)}%;width:${Math.max(.6, 100 * (r[2] - r[1]) / span).toFixed(2)}%" title="${k} ${r[1]}–${r[2]} h"></i>`).join("")}</div></div>`).join("");
+  const ticks = []; for (let h = Math.ceil(t0 / 6) * 6; h <= t1; h += 6) ticks.push(`<span style="left:${(100 * (h - t0) / span).toFixed(1)}%">${h} h</span>`);
+  const drive = rows.filter(r => r[0] === "drive").reduce((a, r) => a + r[2] - r[1], 0);
+  const stops = b.stops.map(([k, id]) => `${k === "P" ? "pick up" : "drop"} ${esc(k === "P" ? byId[id].from : byId[id].to)}`).join(" → ");
+  return `<h2>Respect EU driver hours</h2>
+  <p class="lede">This truck carries three orders: ${stops}. It saves ${eur(b.alone - b.cost)} against three separate trucks.</p>
+  <div class="gantt">${g}<div class="gaxis">${ticks.join("")}</div></div>
+  <p>The code drives the route hour by hour. After 4.5 h at the wheel it inserts a 45 min break. After 9 h in a day it inserts an 11 h rest. Loading counts as work, not rest.</p>
+  <p>Total ${drive.toFixed(1)} h of driving over ${span.toFixed(0)} h. If a pickup window closes before the truck can legally arrive, the bundle is rejected.</p>
+  <p class="note">Based on EU Regulation 561/2006, simplified: no 10 h extension days or weekly limits.</p>`;
+}
+
+function greedyState(i) {
+  const own = {}; const bundles = {};
+  D.orders.forEach(o => { bundles[o.id] = { ...single(o), stops: [["P", o.id], ["D", o.id]] }; own[o.id] = o.id; });
+  for (let k = 0; k < i; k++) {
+    const e = D.greedy_log[k];
+    if (!e.accepted) continue;
+    const ka = own[e.a[0]], kb = own[e.b[0]];
+    delete bundles[kb]; bundles[ka] = e.merged;
+    e.merged.ids.forEach(id => own[id] = ka);
+  }
+  return Object.values(bundles);
+}
+
+function drawBundles(list, layer) {
+  let c = 0;
+  list.filter(b => b.ids.length === 1).forEach(b => arrow(byId[b.ids[0]], layer, { op: .3, click: false }));
+  list.filter(b => b.ids.length > 1).sort((a, b) => b.ids.length - a.ids.length).forEach(b => route(b, PAL[c++ % PAL.length], layer, false, 4));
+}
+
+function stepGreedy(layer, top) {
+  const n = D.greedy_log.length, i = S.g;
+  const list = greedyState(i);
+  drawBundles(list, layer);
+  const cost = i === 0 ? D.summary.baseline : list.reduce((a, b) => a + b.cost, 0);
+  let cur = "";
+  if (i > 0) {
+    const e = D.greedy_log[i - 1];
+    const A = byId[e.pair[0]], Bo = byId[e.pair[1]];
+    [A, Bo].forEach(o => { const [x, y] = P(o.o); el("circle", { cx: x, cy: y, r: 13, fill: "none", stroke: "var(--coral)", "stroke-width": 4 }, top); });
+    const what = (o, ids) => ids.length > 1 ? `the ${ids.length}-order truck carrying ${esc(o.from)}→${esc(o.to)}` : `${esc(o.from)}→${esc(o.to)}`;
+    cur = `<div class="card">Next pair (saving ${eur(e.pair_saving)} on its own): combine ${what(A, e.a)} with ${what(Bo, e.b)}. ${e.accepted ? `<span class="ok">Merged into one ${e.merged.ids.length}-order truck.</span>` : `<span class="bad">${e.reason === "no feasible route" ? "Rejected: no legal route (too many stops, weight, windows or hours)." : "Rejected: costs more than keeping them apart."}</span>`}</div>`;
+  } else cur = `<div class="card">Start: every order on its own truck. Pairs are tried from the largest saving down.</div>`;
+  return `<h2>Merge greedily, biggest saving first</h2>
+  <p class="lede">Each step takes the next profitable pair. If its two orders are on different trucks, the code re-routes the combined load and keeps the merge only if it is legal and cheaper.</p>
+  <div class="ctl" style="display:block"><label for="gs">Step ${i} of ${n}</label><input id="gs" type="range" min="0" max="${n}" value="${i}"></div>
+  <div class="ctl"><button id="gb">−1</button><button id="gf">+1</button><button id="ge">Jump to end</button></div>
+  ${cur}
+  <div class="bars">${bar("Trucks", list.length, 40, "g")}${bar("Cost", cost, D.summary.baseline, "g")}</div>
+  <p class="note">Coloured lines are shared trucks; grey arrows still travel alone.</p>`;
+}
+STEPS[5].bind = () => {
+  const n = D.greedy_log.length, set = v => { S.g = Math.max(0, Math.min(n, v)); render(); $("gs")?.focus(); };
+  $("gs").addEventListener("input", e => set(+e.target.value));
+  $("gb").addEventListener("click", () => set(S.g - 1));
+  $("gf").addEventListener("click", () => set(S.g + 1));
+  $("ge").addEventListener("click", () => set(n));
+};
+
+function stepOpt(layer) {
+  const sols = { greedy: D.greedy, h3: D.optimal, exact: D.exact };
+  drawBundles(sols[S.sol], layer);
+  const s = D.summary, mx = s.baseline;
+  const label = { greedy: "Greedy", h3: "H3 optimiser", exact: "True optimum" };
+  return `<h2>Then let a solver pick the best combination</h2>
+  <p class="lede">Greedy commits early. The optimiser lists many possible trucks (all good pairs and triples), then a mixed-integer program picks the set that carries every order exactly once at the lowest cost.</p>
+  <div class="seg" role="group" aria-label="Plan shown on map">${Object.keys(label).map(k => `<button id="so-${k}" aria-pressed="${S.sol === k}">${label[k]}</button>`).join("")}</div>
+  <div class="bars">${bar("All alone · 40", s.baseline, mx)}${bar(`Greedy · ${s.trucks_greedy}`, s.greedy, mx)}${bar(`H3 optimiser · ${s.trucks_optimal}`, s.optimal, mx, "g")}${bar(`True optimum · ${s.trucks_exact}`, s.exact, mx, "c")}</div>
+  <div class="card"><b>Heuristics that keep it fast:</b> only H3 candidate pairs; triples only from each order's 6 best partners (${s.opt_triples} routed instead of ${s.exact_triples.toLocaleString("en-GB")}); greedy's trucks added as a starting point; the problem split into ${s.optimal_components} independent pieces; for big pieces, an LP relaxation fixes the obvious trucks before the integer solve. At 2,000 orders this takes 34 s and beats routing every pair greedily.</div>
+  <p>The H3 optimiser cuts cost by ${Math.round(100 * (1 - s.optimal / s.baseline))}% against ${Math.round(100 * (1 - s.greedy / s.baseline))}% for greedy. Trying every pair and triple finds ${Math.round(100 * (1 - s.exact / s.baseline))}%, but that cannot scale beyond a few dozen orders. The gap is the price of speed: the exact plan uses a few combinations that the H3 index never proposes.</p>`;
+}
+STEPS[6].bind = () => ["greedy", "h3", "exact"].forEach(k => $("so-" + k).addEventListener("click", () => { S.sol = k; render(); }));
+
+addEventListener("keydown", e => {
+  if (e.target.closest?.("input,select")) return;
+  if (e.key === "ArrowRight") go(S.step + 1);
+  if (e.key === "ArrowLeft") go(S.step - 1);
+});
+
+async function start(saved) {
+  Object.assign(S, saved || {});
+  const [d, land] = await Promise.all([fetch("data.json").then(r => r.json()), fetch("europe.json").then(r => r.json())]);
+  D = d; LAND = land;
+  D.orders.forEach(o => byId[o.id] = o);
+  if (!byId[S.sel]) S.sel = D.timeline.bundle.ids[0];
+  S.g = Math.min(S.g, D.greedy_log.length);
+  const m = /^#step-(\d)$/.exec(location.hash);
+  if (m) S.step = Math.min(STEPS.length - 1, +m[1] - 1);
+  addEventListener("hashchange", () => { const k = /^#step-(\d)$/.exec(location.hash); if (k) { S.step = Math.min(STEPS.length - 1, +k[1] - 1); render(); } });
+  $("f-g").textContent = D.summary.trucks_greedy;
+  $("f-o").textContent = D.summary.trucks_optimal;
+  $("f-e").textContent = D.summary.trucks_exact;
+  render();
+}
+hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>

@@ -2,25 +2,34 @@
 
 Bundles are small (a truck rarely makes more than three pickups and three
 drops), so we enumerate every stop sequence that respects pickup-before-drop
-precedence and keep the shortest one that satisfies capacity, time-window and
-detour constraints. Three orders give 6!/2^3 = 90 sequences, which is cheap.
+precedence and keep the shortest one that satisfies capacity, time-window,
+waiting, detour and driver-hours constraints. Three orders give
+6!/2^3 = 90 sequences, which is cheap.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import permutations
 
-from .geo import road_km
+from .distances import Distances, HaversineDistances
+from .drivers import DriverClock, DriverRules
 from .model import Bundle, Order, Truck
 
 
 @dataclass(frozen=True)
 class RouteRules:
-    avg_speed_kmh: float = 65.0
     service_hours: float = 0.75  # loading or unloading at each stop
     max_detour: float = 1.35  # an order may travel at most 35% more than direct
     max_wait_hours: float = 6.0  # a loaded truck cannot idle for days
+    drivers: DriverRules = DriverRules()
+    distances: Distances = field(default_factory=HaversineDistances, compare=False)
+
+    def km(self, a, b) -> float:
+        return self.distances.km(a, b)
+
+    def hours(self, a, b) -> float:
+        return self.distances.hours(a, b)
 
 
 def _precedence_ok(seq: tuple[tuple[str, int], ...]) -> bool:
@@ -49,28 +58,37 @@ def sequences(n: int) -> list[tuple[tuple[str, int], ...]]:
     return _SEQ_CACHE[n]
 
 
+def _stop(kind: str, i: int) -> int:
+    """Index of a stop in the per-bundle matrices: pickups even, drops odd."""
+    return 2 * i + (kind == "D")
+
+
 def _evaluate(
     orders: list[Order],
     seq: tuple[tuple[str, int], ...],
     truck: Truck,
     rules: RouteRules,
     best_so_far: float,
+    km: list[list[float]],
+    hrs: list[list[float]],
 ) -> float | None:
-    """Return route length in km, or None if infeasible or not better."""
-    points = [orders[i].origin if k == "P" else orders[i].destination for k, i in seq]
+    """Return route length in km, or None if infeasible or not better.
+
+    ``km`` and ``hrs`` are the bundle's stop-to-stop matrices, computed once
+    per bundle instead of once per candidate sequence.
+    """
+    stops = [_stop(k, i) for k, i in seq]
 
     # Pass 1: distance, capacity and detour. These do not depend on time.
     dist = 0.0
     weight = 0.0
     ldm = 0.0
     pos_km: dict[int, float] = {}
-    cum: list[float] = []  # cumulative km at each stop
     for step, (kind, i) in enumerate(seq):
         if step:
-            dist += road_km(points[step - 1], points[step])
+            dist += km[stops[step - 1]][stops[step]]
             if dist >= best_so_far:
                 return None
-        cum.append(dist)
         o = orders[i]
         if kind == "P":
             weight += o.weight_kg
@@ -79,40 +97,70 @@ def _evaluate(
                 return None
             pos_km[i] = dist
         else:
-            if dist - pos_km[i] > rules.max_detour * road_km(o.origin, o.destination) + 1e-9:
+            if dist - pos_km[i] > rules.max_detour * km[2 * i][2 * i + 1] + 1e-9:
                 return None
             weight -= o.weight_kg
             ldm -= o.ldm
 
-    # Pass 2: time windows. The truck may start any time in the first order's
-    # window; try the start times that make it arrive exactly when some later
-    # pickup opens, plus the earliest start.
-    offsets = [cum[s] / rules.avg_speed_kmh + s * rules.service_hours for s in range(len(seq))]
+    # Pass 2: time windows with driver breaks and rests. The truck may start
+    # any time in the first order's window; try the earliest start plus each
+    # start that would make it arrive exactly when a later pickup opens.
+    legs = [hrs[stops[s - 1]][stops[s]] for s in range(1, len(seq))]
     first = orders[seq[0][1]]
     starts = {first.pickup_start}
+    offsets = _arrival_offsets(legs, rules)
     for step, (kind, i) in enumerate(seq):
         if kind == "P" and step:
             t0 = orders[i].pickup_start - offsets[step]
             if first.pickup_start <= t0 <= first.pickup_end:
                 starts.add(t0)
     for t_start in sorted(starts):
-        if _time_feasible(orders, seq, cum, t_start, rules):
+        if simulate(orders, seq, legs, t_start, rules) is not None:
             return dist
     return None
 
 
-def _time_feasible(orders, seq, cum, t, rules: RouteRules) -> bool:
+def _matrices(orders: list[Order], rules: RouteRules):
+    pts = [p for o in orders for p in (o.origin, o.destination)]
+    n = len(pts)
+    km = [[0.0] * n for _ in range(n)]
+    hrs = [[0.0] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(n):
+            if i != j:
+                km[i][j] = rules.km(pts[i], pts[j])
+                hrs[i][j] = rules.hours(pts[i], pts[j])
+    return km, hrs
+
+
+def _arrival_offsets(legs: list[float], rules: RouteRules) -> list[float]:
+    clock = DriverClock(0.0, rules.drivers)
+    out = [0.0]
+    for h in legs:
+        clock.work(rules.service_hours)
+        clock.drive(h)
+        out.append(clock.t)
+    return out
+
+
+def simulate(orders, seq, legs, t_start: float, rules: RouteRules, log: list | None = None
+             ) -> DriverClock | None:
+    """Drive the route from t_start; return the final clock, or None if a
+    time window or the waiting limit is broken."""
+    clock = DriverClock(t_start, rules.drivers, log=log)
     for step, (kind, i) in enumerate(seq):
         if step:
-            t += (cum[step] - cum[step - 1]) / rules.avg_speed_kmh + rules.service_hours
+            clock.work(rules.service_hours)  # at the previous stop
+            clock.drive(legs[step - 1])
         if kind == "P":
             o = orders[i]
-            if t > o.pickup_end:
-                return False
-            if o.pickup_start - t > rules.max_wait_hours:
-                return False
-            t = max(t, o.pickup_start)
-    return True
+            if clock.t > o.pickup_end + 1e-9:
+                return None
+            if o.pickup_start - clock.t > rules.max_wait_hours:
+                return None
+            clock.wait_until(o.pickup_start)
+    clock.work(rules.service_hours)  # unload at the last stop
+    return clock
 
 
 def best_route(
@@ -124,10 +172,11 @@ def best_route(
     if 2 * len(orders) > truck.max_stops:
         return None
 
+    km, hrs = _matrices(orders, rules)
     best_d = float("inf")
     best_seq = None
     for seq in sequences(len(orders)):
-        d = _evaluate(orders, seq, truck, rules, best_d)
+        d = _evaluate(orders, seq, truck, rules, best_d, km, hrs)
         if d is not None and d < best_d:
             best_d, best_seq = d, seq
     if best_seq is None:
@@ -136,9 +185,73 @@ def best_route(
     return Bundle(orders=list(orders), route=route, distance_km=best_d)
 
 
+def timeline(b: Bundle, rules: RouteRules | None = None) -> list[tuple[str, float, float]]:
+    """Driver schedule for a routed bundle: (activity, start h, end h) rows,
+    activity in drive / break / rest / load / wait. Uses the earliest
+    feasible start."""
+    rules = rules or RouteRules()
+    orders = b.orders
+    pos = {o.id: k for k, o in enumerate(orders)}
+    seq = tuple((k, pos[o.id]) for k, o in b.route)
+    points = [o.origin if k == "P" else o.destination for k, o in b.route]
+    legs = [rules.hours(points[s - 1], points[s]) for s in range(1, len(seq))]
+    first = orders[seq[0][1]]
+    offsets = _arrival_offsets(legs, rules)
+    starts = {first.pickup_start}
+    for step, (kind, i) in enumerate(seq):
+        if kind == "P" and step:
+            t0 = orders[i].pickup_start - offsets[step]
+            if first.pickup_start <= t0 <= first.pickup_end:
+                starts.add(t0)
+    for t0 in sorted(starts):
+        log: list = []
+        if simulate(orders, seq, legs, t0, rules, log) is not None:
+            return log
+    raise ValueError("bundle has no feasible schedule")
+
+
 def bundle_cost(b: Bundle, truck: Truck) -> float:
     return truck.fixed_cost + truck.cost_per_km * b.distance_km
 
 
-def standalone_cost(o: Order, truck: Truck) -> float:
-    return truck.fixed_cost + truck.cost_per_km * road_km(o.origin, o.destination)
+def direct_km(o: Order, rules: RouteRules) -> float:
+    return rules.km(o.origin, o.destination)
+
+
+def standalone_cost(o: Order, truck: Truck, rules: RouteRules | None = None) -> float:
+    rules = rules or RouteRules()
+    return truck.fixed_cost + truck.cost_per_km * direct_km(o, rules)
+
+
+def route_metrics(b: Bundle, rules: RouteRules | None = None) -> dict:
+    """Operational KPIs of one truck's route.
+
+    tkm: tonne-km carried; lm_km: loading-metre-km used; empty_km: km driven
+    with nothing on board; excess_km: extra km the orders ride compared with
+    going direct; direct_km: the orders' own direct km.
+    """
+    rules = rules or RouteRules()
+    pts = [o.origin if k == "P" else o.destination for k, o in b.route]
+    kg = ldm = tkm = lmkm = empty = 0.0
+    picked_at: dict[int, float] = {}
+    dist = excess = direct = 0.0
+    for step, (k, o) in enumerate(b.route):
+        if step:
+            leg = rules.km(pts[step - 1], pts[step])
+            tkm += kg / 1000 * leg
+            lmkm += ldm * leg
+            if kg <= 0:
+                empty += leg
+            dist += leg
+        if k == "P":
+            kg += o.weight_kg
+            ldm += o.ldm
+            picked_at[o.id] = dist
+        else:
+            kg -= o.weight_kg
+            ldm -= o.ldm
+            d = rules.km(o.origin, o.destination)
+            direct += d
+            excess += (dist - picked_at[o.id]) - d
+    return {"km": dist, "tkm": tkm, "lm_km": lmkm, "empty_km": empty,
+            "excess_km": max(0.0, excess), "direct_km": direct}

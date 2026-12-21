@@ -1,7 +1,15 @@
-"""Compare H3 candidate generation against routing every pair.
+"""Compare candidate generation and solvers.
 
 Usage: python benchmarks/run_benchmark.py [--max-exhaustive 2000]
 Writes benchmarks/results.md and docs/bundles_map.png.
+
+Methods
+-------
+greedy-exhaustive  route every pair, greedy merge (slow baseline)
+greedy             H3 candidate pairs, greedy merge
+optimal-h3         H3 pairs + top-k triples, set-partitioning MIP (HiGHS)
+optimal-exhaustive every pair and every triple, MIP: the true optimum for
+                   bundles of up to three orders (small instances only)
 """
 
 from __future__ import annotations
@@ -9,53 +17,52 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from freightbundle import H3Config, bundle_exhaustive, bundle_orders, generate_orders, h3_pairs
+from freightbundle import bundle_exhaustive, bundle_orders, generate_orders, optimise
 from freightbundle.viz import plot_bundles
 
 HERE = Path(__file__).resolve().parent
 
 
-def run(max_exhaustive: int) -> None:
-    rows = []
-    for n in (250, 500, 1000, 2000, 5000, 10000):
+def row(n, r, ref=None):
+    share = f"{100 * r.saving_pct / ref.saving_pct:.0f}%" if ref else "n/a"
+    gap = f"{r.stats['gap_pct']:.2f}%" if "gap_pct" in r.stats else ""
+    return (f"| {n:,} | {r.method} | {r.pairs_considered:,} | {r.seconds:.1f} | {r.trucks:,} | "
+            f"{r.saving_pct:.1f}% | {share} | {gap} | {r.kpis()['weight_fill_pct']:.0f}% |")
+
+
+def run(max_exhaustive: int, sizes: list[int]) -> None:
+    head = ["| orders | method | pairs routed | runtime (s) | trucks | cost saving | vs greedy-exhaustive | MIP gap | weight fill |",
+            "|---:|---|---:|---:|---:|---:|---:|---:|---:|"]
+    lines = list(head)
+    for n in sizes:
         orders = generate_orders(n, seed=7)
-        fast = bundle_orders(orders)
         full = bundle_exhaustive(orders) if n <= max_exhaustive else None
-        rows.append((n, fast, full))
-        print(n, fast.summary(), full.summary() if full else "-")
+        fast = bundle_orders(orders)
+        opt = optimise(orders, time_limit_s=120)
+        for r in (full, fast, opt):
+            if r is not None:
+                lines.append(row(n, r, full))
+                print(r.summary(), flush=True)
         if n == 1000:
-            (HERE.parent / "docs").mkdir(exist_ok=True)
-            plot_bundles(fast, str(HERE.parent / "docs" / "bundles_map.png"))
+            plot_bundles(opt, str(HERE.parent / "docs" / "bundles_map.png"))
 
-    lines = [
-        "| orders | method | pairs routed | runtime (s) | trucks | cost saving | share of exhaustive saving |",
-        "|---:|---|---:|---:|---:|---:|---:|",
-    ]
-    for n, fast, full in rows:
-        if full:
-            lines.append(f"| {n:,} | exhaustive | {full.pairs_considered:,} | {full.seconds:.1f} | "
-                         f"{full.trucks:,} | {full.saving_pct:.1f}% | 100% |")
-        share = f"{100 * fast.saving_pct / full.saving_pct:.0f}%" if full else "n/a"
-        lines.append(f"| {n:,} | H3 | {fast.pairs_considered:,} | {fast.seconds:.1f} | "
-                     f"{fast.trucks:,} | {fast.saving_pct:.1f}% | {share} |")
-
-    # Ring sweep at n=1000: the speed/quality knob.
-    orders = generate_orders(1000, seed=7)
-    full = next(f for n, _, f in rows if n == 1000)
-    sweep = ["", "Corridor width sweep (1,000 orders):", "",
-             "| corridor rings | pairs routed | runtime (s) | cost saving | share of exhaustive |",
-             "|---:|---:|---:|---:|---:|"]
-    for k in (0, 1, 2, 3):
-        cfg = H3Config(corridor_rings=k)
-        r = bundle_orders(orders, candidate_fn=lambda os, c=cfg: h3_pairs(os, c))
-        share = f"{100 * r.saving_pct / full.saving_pct:.0f}%" if full else "n/a"
-        sweep.append(f"| {k} | {r.pairs_considered:,} | {r.seconds:.1f} | {r.saving_pct:.1f}% | {share} |")
-
-    (HERE / "results.md").write_text("\n".join(lines + sweep) + "\n")
-    print("\n".join(lines + sweep))
+    small = ["", "Small instances, against the true optimum (every pair and triple):", "",
+             "| orders | method | runtime (s) | trucks | cost saving | share of optimum saving |",
+             "|---:|---|---:|---:|---:|---:|"]
+    for n in (40, 60):
+        orders = generate_orders(n, seed=3)
+        ex = optimise(orders, exhaustive=True)
+        for r in (bundle_orders(orders), optimise(orders), ex):
+            small.append(f"| {n} | {r.method} | {r.seconds:.2f} | {r.trucks} | {r.saving_pct:.1f}% | "
+                         f"{100 * r.saving_pct / ex.saving_pct:.0f}% |")
+    text = "\n".join(lines + small) + "\n"
+    (HERE / "results.md").write_text(text)
+    print(text)
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-exhaustive", type=int, default=2000)
-    run(ap.parse_args().max_exhaustive)
+    ap.add_argument("--sizes", default="500,1000,2000,5000")
+    a = ap.parse_args()
+    run(a.max_exhaustive, [int(s) for s in a.sizes.split(",")])

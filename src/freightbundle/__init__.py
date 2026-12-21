@@ -5,10 +5,13 @@ from .candidates import H3Config, all_pairs, h3_pairs
 from .data import generate_orders, read_csv, write_csv
 from .model import Bundle, Order, Truck
 from .routing import RouteRules, best_route
+from .distances import HaversineDistances, OSRMDistances
+from .drivers import DriverRules
+from .optimize import optimise
 
 __all__ = [
-    "Bundle", "H3Config", "Order", "Result", "RouteRules", "Truck",
+    "Bundle", "DriverRules", "H3Config", "HaversineDistances", "OSRMDistances", "optimise", "Order", "Result", "RouteRules", "Truck",
     "all_pairs", "best_route", "bundle_exhaustive", "bundle_orders",
     "generate_orders", "h3_pairs", "read_csv", "write_csv",
 ]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

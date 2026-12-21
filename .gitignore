@@ -4,3 +4,4 @@ __pycache__/
 *.csv
 bundles.json
 map.png
+*.sqlite

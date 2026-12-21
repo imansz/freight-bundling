@@ -13,6 +13,7 @@ the north.
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from dataclasses import dataclass
 from itertools import combinations
@@ -46,6 +47,21 @@ class H3Config:
     corridor_res: int = 3  # ~69 km edge
     corridor_rings: int = 1
     corridors: bool = True
+    # Long trips have a bigger detour budget (a 35% detour on 900 km is 300
+    # km), so let destination rings and corridor width grow with trip length:
+    # extra rings = ceil(widen * straight-line km / res-3 cell spacing).
+    widen: float = 0.15
+
+
+_RES3_SPACING_KM = 120.0  # distance between neighbouring res-3 cell centres
+
+
+def _extra_rings(o: Order, widen: float) -> int:
+    if widen <= 0:
+        return 0
+    from .geo import haversine_km
+
+    return math.ceil(widen * haversine_km(*o.origin, *o.destination) / _RES3_SPACING_KM)
 
 
 def windows_overlap(a: Order, b: Order) -> bool:
@@ -111,7 +127,7 @@ class LaneIndex:
         oc, dc = self.lane_of[o.id]
         cfg = self.config
         for o2 in self.disk(oc, cfg.origin_rings):
-            for d2 in self.disk(dc, cfg.dest_rings):
+            for d2 in self.disk(dc, cfg.dest_rings + _extra_rings(o, cfg.widen)):
                 yield from self.by_lane.get((o2, d2), ())
 
     def chain(self, o: Order) -> Iterator[Order]:
@@ -127,19 +143,24 @@ class LaneIndex:
         if not self.config.corridors:
             return
         cfg = self.config
-        cells = corridor(o.origin, o.destination, cfg.corridor_res, cfg.corridor_rings)
+        cells = corridor(o.origin, o.destination, cfg.corridor_res,
+                         cfg.corridor_rings + _extra_rings(o, cfg.widen))
         for c in cells:
             for b in self.by_origin_coarse.get(c, ()):
                 if self.dest_coarse[b.id] in cells:
                     yield b
 
 
-def _could_follow(a: Order, b: Order, speed_kmh: float = 65.0) -> bool:
-    """Can a truck deliver a and still reach b's pickup in time? (lower bound)"""
-    from .geo import road_km
+def _could_follow(a: Order, b: Order, max_speed_kmh: float = 90.0) -> bool:
+    """Can a truck deliver a and still reach b's pickup in time?
 
-    earliest = a.pickup_start + road_km(a.origin, a.destination) / speed_kmh
-    return earliest <= b.pickup_end
+    A cheap lower bound: straight-line distance at the truck's top speed, so
+    it never rules out a pair that real routing would accept.
+    """
+    from .geo import haversine_km
+
+    km = haversine_km(*a.origin, *a.destination) + haversine_km(*a.destination, *b.origin)
+    return a.pickup_start + km / max_speed_kmh <= b.pickup_end
 
 
 def h3_pairs(orders: list[Order], config: H3Config | None = None) -> Iterator[tuple[Order, Order]]:
@@ -148,9 +169,12 @@ def h3_pairs(orders: list[Order], config: H3Config | None = None) -> Iterator[tu
     seen: set[tuple[int, int]] = set()
     for a in orders:
         for b in index.co_load(a):
-            if b.id > a.id and windows_overlap(a, b):
-                seen.add((a.id, b.id))
-                yield a, b
+            if b.id == a.id or not windows_overlap(a, b):
+                continue
+            key = (min(a.id, b.id), max(a.id, b.id))
+            if key not in seen:
+                seen.add(key)
+                yield (a, b) if a.id < b.id else (b, a)
         for b in index.along(a):
             if b.id == a.id or not windows_overlap(a, b):
                 continue

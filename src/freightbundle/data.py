@@ -40,11 +40,13 @@ def generate_orders(
     seed: int = 7,
     horizon_hours: float = 120.0,
     jitter_km: float = 20.0,
+    hubs: list[tuple[str, float, float, float]] | None = None,
 ) -> list[Order]:
     rng = np.random.default_rng(seed)
-    names, lats, lngs, w = zip(*HUBS)
+    hubs = hubs or HUBS
+    names, lats, lngs, w = zip(*hubs)
     lats, lngs, w = np.array(lats), np.array(lngs), np.array(w, dtype=float)
-    k = len(HUBS)
+    k = len(hubs)
 
     # Gravity model: flow ~ w_i * w_j / d_ij^1.2
     dist = np.array([[haversine_km(lats[i], lngs[i], lats[j], lngs[j]) for j in range(k)] for i in range(k)])

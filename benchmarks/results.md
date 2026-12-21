@@ -1,21 +1,22 @@
-| orders | method | pairs routed | runtime (s) | trucks | cost saving | share of exhaustive saving |
-|---:|---|---:|---:|---:|---:|---:|
-| 250 | exhaustive | 31,125 | 0.7 | 109 | 32.1% | 100% |
-| 250 | H3 | 2,769 | 0.1 | 114 | 27.6% | 86% |
-| 500 | exhaustive | 124,750 | 2.6 | 205 | 37.1% | 100% |
-| 500 | H3 | 11,226 | 0.4 | 207 | 32.5% | 88% |
-| 1,000 | exhaustive | 499,500 | 10.7 | 379 | 43.4% | 100% |
-| 1,000 | H3 | 45,846 | 1.4 | 388 | 39.1% | 90% |
-| 2,000 | exhaustive | 1,999,000 | 51.7 | 723 | 48.9% | 100% |
-| 2,000 | H3 | 186,506 | 6.6 | 732 | 46.0% | 94% |
-| 5,000 | H3 | 1,162,056 | 44.1 | 1,744 | 52.1% | n/a |
-| 10,000 | H3 | 4,641,040 | 186.7 | 3,426 | 55.4% | n/a |
+| orders | method | pairs routed | runtime (s) | trucks | cost saving | vs greedy-exhaustive | MIP gap | weight fill |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 500 | greedy-exhaustive | 124,750 | 4.8 | 209 | 37.2% | 100% |  | 33% |
+| 500 | greedy | 17,137 | 0.8 | 211 | 35.1% | 94% |  | 32% |
+| 500 | optimal-h3 | 17,137 | 1.6 | 203 | 36.6% | 98% | 0.13% | 33% |
+| 1,000 | greedy-exhaustive | 499,500 | 19.5 | 378 | 43.6% | 100% |  | 39% |
+| 1,000 | greedy | 68,065 | 3.2 | 384 | 41.7% | 96% |  | 38% |
+| 1,000 | optimal-h3 | 68,065 | 5.8 | 382 | 43.2% | 99% | 0.57% | 39% |
+| 2,000 | greedy-exhaustive | 1,999,000 | 78.3 | 731 | 48.8% | 100% |  | 43% |
+| 2,000 | greedy | 281,626 | 12.5 | 736 | 47.3% | 97% |  | 42% |
+| 2,000 | optimal-h3 | 281,626 | 34.2 | 736 | 48.9% | 100% | 0.52% | 43% |
 
-Corridor width sweep (1,000 orders):
+Small instances, against the true optimum (every pair and triple):
 
-| corridor rings | pairs routed | runtime (s) | cost saving | share of exhaustive |
-|---:|---:|---:|---:|---:|
-| 0 | 34,262 | 1.7 | 29.8% | 69% |
-| 1 | 45,846 | 2.2 | 39.1% | 90% |
-| 2 | 62,157 | 2.7 | 41.4% | 95% |
-| 3 | 83,530 | 3.6 | 42.0% | 97% |
+| orders | method | runtime (s) | trucks | cost saving | share of optimum saving |
+|---:|---|---:|---:|---:|---:|
+| 40 | greedy | 0.01 | 29 | 9.7% | 71% |
+| 40 | optimal-h3 | 0.03 | 28 | 11.7% | 85% |
+| 40 | optimal-exhaustive | 2.26 | 25 | 13.6% | 100% |
+| 60 | greedy | 0.02 | 36 | 17.5% | 84% |
+| 60 | optimal-h3 | 0.09 | 33 | 19.1% | 92% |
+| 60 | optimal-exhaustive | 7.70 | 32 | 20.8% | 100% |

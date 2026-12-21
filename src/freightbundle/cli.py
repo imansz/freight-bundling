@@ -7,6 +7,10 @@ import json
 
 from .bundler import bundle_exhaustive, bundle_orders
 from .candidates import H3Config, h3_pairs
+from .distances import OSRMDistances
+from .drivers import DriverRules
+from .optimize import optimise
+from .routing import RouteRules
 from .data import generate_orders, read_csv, write_csv
 
 
@@ -23,6 +27,9 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("csv")
     b.add_argument("--exhaustive", action="store_true", help="route every pair (slow baseline)")
     b.add_argument("--corridor-rings", type=int, default=1)
+    b.add_argument("--optimise", action="store_true", help="solve the set-partitioning MIP after greedy")
+    b.add_argument("--osrm", metavar="URL", help="use road distances from this OSRM server, e.g. http://localhost:5000")
+    b.add_argument("--no-driver-rules", action="store_true", help="ignore EU driver hours")
     b.add_argument("--plot", help="save a map of the bundles to this PNG")
     b.add_argument("--json", help="write bundles to this JSON file")
 
@@ -33,12 +40,19 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     orders = read_csv(a.csv)
+    rules = RouteRules(
+        drivers=DriverRules(enabled=not a.no_driver_rules),
+        **({"distances": OSRMDistances(base_url=a.osrm)} if a.osrm else {}),
+    )
+    cfg = H3Config(corridor_rings=a.corridor_rings)
+    cands = lambda os: h3_pairs(os, cfg)  # noqa: E731
     if a.exhaustive:
-        res = bundle_exhaustive(orders)
+        res = bundle_exhaustive(orders, rules=rules)
+    elif a.optimise:
+        res = optimise(orders, candidate_fn=cands, rules=rules)
     else:
-        cfg = H3Config(corridor_rings=a.corridor_rings)
-        res = bundle_orders(orders, candidate_fn=lambda os: h3_pairs(os, cfg))
-    print(json.dumps(res.summary(), indent=2))
+        res = bundle_orders(orders, candidate_fn=cands, rules=rules)
+    print(json.dumps({"summary": res.summary(), "kpis": res.kpis(rules=rules)}, indent=2))
 
     if a.json:
         out = [
