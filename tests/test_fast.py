@@ -21,10 +21,10 @@ def test_screen_rejects_overweight_co_loading_only_when_sequential_fails():
     assert screen_pairs([(a, b)], top_k=None) == []
 
 
-def test_fast_plan_is_close_to_brute_force():
+def test_fast_plan_is_close_to_every_pair_greedy():
     os_ = generate_orders(400, seed=9)
     fast = plan_fast(os_)
-    brute = bundle_exhaustive(os_)
-    assert fast.cost <= brute.cost * 1.02
+    every_pair = bundle_exhaustive(os_)
+    assert fast.cost <= every_pair.cost * 1.02
     served = sorted(o.id for b in fast.bundles for o in b.orders)
     assert served == [o.id for o in os_]

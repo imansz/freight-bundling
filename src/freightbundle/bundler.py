@@ -39,7 +39,10 @@ class Result:
 
     @property
     def trucks(self) -> int:
+        """Number of load offers (one truck each)."""
         return len(self.bundles)
+
+    load_offers = trucks
 
     @property
     def saving_pct(self) -> float:
@@ -47,8 +50,10 @@ class Result:
 
     def kpis(self, truck: Truck | None = None, rules: RouteRules | None = None,
              co2_kg_per_km: float = 0.85) -> dict:
-        """Operational KPIs of the plan. CO2 uses an assumed 0.85 kg per
-        truck-km for a 40 t articulated lorry (a typical diesel figure)."""
+        """Marketplace KPIs of the plan: how many load offers the shippers'
+        orders become, what carriers would charge for them, and how full and
+        efficient those trips are. CO2 uses an assumed 0.85 kg per truck-km
+        for a 40 t articulated lorry (a typical diesel figure)."""
         from .routing import route_metrics
 
         truck = truck or Truck()
@@ -56,10 +61,10 @@ class Result:
         km = sum(x["km"] for x in m) or 1.0
         orders = sum(len(b.orders) for b in self.bundles)
         return {
-            "trucks": self.trucks,
-            "orders_per_truck": round(orders / max(1, self.trucks), 2),
-            "cost_eur": round(self.cost),
-            "cost_saving_pct": round(self.saving_pct, 1),
+            "load_offers": self.trucks,
+            "orders_per_offer": round(orders / max(1, self.trucks), 2),
+            "carrier_price_eur": round(self.cost),
+            "price_saving_pct": round(self.saving_pct, 1),
             "truck_km": round(km),
             "km_saved": round(self.baseline_km - km),
             "co2_saved_t": round((self.baseline_km - km) * co2_kg_per_km / 1000, 1),
@@ -68,18 +73,18 @@ class Result:
             "empty_km_pct": round(100 * sum(x["empty_km"] for x in m) / km, 1),
             "avg_detour_pct": round(100 * sum(x["excess_km"] for x in m)
                                     / max(1.0, sum(x["direct_km"] for x in m)), 1),
-            "cost_per_order_eur": round(self.cost / max(1, orders)),
+            "price_per_order_eur": round(self.cost / max(1, orders)),
         }
 
     def summary(self, co2_kg_per_km: float = 0.85) -> dict:
         out = {
             "method": self.method,
             "orders": sum(len(b.orders) for b in self.bundles),
-            "trucks": self.trucks,
+            "load_offers": self.trucks,
             "pairs_routed": self.pairs_considered,
             "runtime_s": round(self.seconds, 2),
-            "cost_eur": round(self.cost),
-            "baseline_cost_eur": round(self.baseline_cost),
+            "carrier_price_eur": round(self.cost),
+            "baseline_price_eur": round(self.baseline_cost),
             "saving_pct": round(self.saving_pct, 1),
             "km": round(self.km),
             "baseline_km": round(self.baseline_km),
@@ -188,7 +193,9 @@ def bundle_orders(
 
 
 def bundle_exhaustive(orders: list[Order], **kw) -> Result:
-    """Same heuristic, but routing every pair of orders (the baseline)."""
+    """Every-pair greedy: route every pair of orders exactly, then merge
+    greedily. Exhaustive in the pairs it checks, not in the plans it
+    considers; see ``optimise(exhaustive=True)`` for the true optimum."""
     res = bundle_orders(orders, candidate_fn=all_pairs, **kw)
-    res.method = "greedy-exhaustive"
+    res.method = "every-pair-greedy"
     return res

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Freight bundling explained</title>
-<meta name="claude:search" content="An interactive, eight-step explainer of a freight bundling algorithm on a map of Europe. Step through 40 part-load truck orders: H3 hexagon indexing, candidate pairs, routing a pair, EU driver-hours breaks, a greedy savings merge, and an exact set-partitioning optimiser. A KPI strip updates with each plan, the merge plays as an animation, trucks can be clicked for details, and a final step compares speed and accuracy of each method. Map with hexagons and routes beside a panel of controls and bar charts, like a transit-authority infographic.">
+<meta name="claude:search" content="An interactive, eight-step explainer of a freight bundling algorithm on a map of Europe. Step through 40 shippers' part loads on a freight marketplace as they become load offers for carriers: H3 hexagon indexing, candidate pairs, routing a pair, EU driver-hours breaks, a greedy savings merge, and an exact set-partitioning optimiser. A KPI strip updates with each plan, the merge plays as an animation, load offers can be clicked for details, and a final step compares speed and accuracy of each method. Map with hexagons and routes beside a panel of controls and bar charts, like a transit-authority infographic.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -109,13 +109,13 @@ svg text{font-family:Inter,sans-serif}
 <body>
 <header class="band">
   <div class="wrap">
-    <h1>How 40 truck orders fit on 15 trucks</h1>
-    <p>A step-by-step look at the freight-bundling algorithm on one small example: 40 part loads across western Europe over two days. Each step below shows what the code does and why. All orders are synthetic.</p>
+    <h1>How 40 part loads become 15 load offers</h1>
+    <p>A freight marketplace owns no trucks. It combines shippers' part loads that travel the same way into fuller, legally drivable trips, and offers each trip to carriers and owner-drivers. This page follows the algorithm on 40 synthetic shipments across western Europe over two days.</p>
     <div class="figs" id="figs">
-      <div><b>40</b><span>trucks if every order goes alone</span></div>
+      <div><b>40</b><span>load offers if every shipment is offered alone</span></div>
       <div><b id="f-g">21</b><span>after the greedy merge</span></div>
-      <div><b id="f-o">18</b><span>H3 optimiser (seconds at scale)</span></div>
-      <div class="hot"><b id="f-e">15</b><span>true optimum (every pair and triple)</span></div>
+      <div><b id="f-o">18</b><span>with the optimiser</span></div>
+      <div class="hot"><b id="f-e">15</b><span>true optimum (every pair and triple tried)</span></div>
     </div>
   </div>
 </header>
@@ -134,12 +134,12 @@ svg text{font-family:Inter,sans-serif}
 <section class="band" style="background:var(--panel)">
   <div class="wrap how">
     <div><h3>Prune with H3</h3><p>Hexagon indexes find the few pairs worth routing: same lane, along the way, or a return trip. On 2,000 orders this routes 14% of pairs, runs 6x faster and keeps 97% of the saving.</p></div>
-    <div><h3>Route exactly, with real rules</h3><p>Each small bundle is routed by trying every legal stop order, checking truck capacity, pickup windows, detours and EU driver breaks and rests. Road distances can come from OSRM.</p></div>
+    <div><h3>Route exactly, with real rules</h3><p>Each small bundle is routed by trying every legal stop order, checking trailer capacity, pickup windows, detours and EU driver breaks and rests. Road distances can come from OSRM.</p></div>
     <div><h3>Merge, then optimise</h3><p>A greedy merge gives a fast, explainable plan. A set-partitioning model solved with HiGHS then picks the cheapest combination of bundles and proves how close it is.</p></div>
   </div>
 </section>
 
-<footer class="band"><div class="wrap"><p>Synthetic data from a gravity model over 20 European freight hubs. Distances are straight-line × 1.25 here; costs are €1.60 per km plus €120 per truck. Code: freightbundle (Python, h3, scipy/HiGHS).</p></div></footer>
+<footer class="band"><div class="wrap"><p>Synthetic data from a gravity model over 20 European freight hubs. Distances are straight-line × 1.25 here; a load offer is priced as a carrier would quote it, €1.60 per km plus €120 per load. Code: freightbundle (Python, h3, scipy/HiGHS).</p></div></footer>
 
 <script>
 {
@@ -240,7 +240,7 @@ function planForStep() {
   if (S.step === 5) return [`Greedy plan after ${S.g} of ${D.greedy_log.length} merge attempts`, greedyState(S.g)];
   if (S.step === 6) return [{ greedy: "Greedy plan", h3: "H3 optimiser plan", fast: "Fast-mode plan", exact: "True optimum" }[S.sol], { greedy: D.greedy, h3: D.optimal, fast: D.fast, exact: D.exact }[S.sol]];
   if (S.step === 7) return ["Fast-mode plan", D.fast];
-  return ["Every order on its own truck (the starting point)", D.orders.map(single)];
+  return ["Every shipment offered as its own load (the starting point)", D.orders.map(single)];
 }
 function kpis() {
   const [name, list] = planForStep(), k = kpi(list), a = kpi(D.orders.map(single));
@@ -253,21 +253,21 @@ function kpis() {
   };
   const co2 = (a.km - k.km) * 0.85 / 1000;
   const T = [
-    ["Trucks", k.trucks, d(k.trucks, a.trucks)],
-    ["Cost", eur(k.cost), d(k.cost, a.cost)],
+    ["Load offers", k.trucks, d(k.trucks, a.trucks)],
+    ["Carrier price", eur(k.cost), d(k.cost, a.cost)],
     ["Truck km", Math.round(k.km).toLocaleString("en-GB"), d(k.km, a.km)],
     ["CO2 saved", co2.toFixed(1) + " t", ""],
-    ["Orders per truck", k.ot.toFixed(1), ""],
+    ["Shipments per offer", k.ot.toFixed(1), ""],
     ["Weight fill", k.wf.toFixed(0) + "%", d(k.wf, a.wf, "pts", false)],
     ["Floor fill", k.ff.toFixed(0) + "%", d(k.ff, a.ff, "pts", false)],
-    ["Extra km per order", k.det.toFixed(1) + "%", ""],
+    ["Extra km per shipment", k.det.toFixed(1) + "%", ""],
   ];
   $("kcap").textContent = "KPIs for: " + name;
   $("kpis").innerHTML = T.map(([l, v, x]) => `<div><span>${l}</span><b>${v}</b>${x}</div>`).join("");
 }
 
 const STEPS = [
-  { t: "1. Orders", f: stepOrders },
+  { t: "1. Shipments", f: stepOrders },
   { t: "2. H3 grid", f: stepGrid },
   { t: "3. Candidates", f: stepCand },
   { t: "4. Route a pair", f: stepPair },
@@ -311,10 +311,10 @@ function bar(label, v, max, cls = "") {
 function stepOrders(layer) {
   D.orders.forEach(o => arrow(o, layer, { click: false }));
   const s = D.summary;
-  return `<h2>Forty orders, forty trucks</h2>
-  <p class="lede">Each arrow is one shipper's part load: a pallet group that fills only part of a 13.6 m trailer. Sent alone, every order needs its own truck.</p>
-  <div class="bars">${bar("Orders", 40, 40)}${bar("Trucks needed", 40, 40)}${bar("Cost alone", s.baseline, s.baseline)}</div>
-  <p>Most trucks run half empty. If two orders travel roughly the same way at roughly the same time, one truck can carry both. The question is which ones, and fast enough for thousands of orders a day.</p>
+  return `<h2>Forty part loads, forty separate trips</h2>
+  <p class="lede">Each arrow is one shipper's part load: a pallet group that fills only part of a 13.6 m trailer. Offered alone, each one is a separate trip that a carrier prices on its own.</p>
+  <div class="bars">${bar("Shipments", 40, 40)}${bar("Load offers", 40, 40)}${bar("Carrier price", s.baseline, s.baseline)}</div>
+  <p>Trucks carrying part loads run half empty. If two shipments travel roughly the same way at roughly the same time, the marketplace can offer them together as one fuller trip: cheaper for shippers, better paid kilometres for the carrier. The question is which ones, and fast enough for thousands of shipments a day.</p>
   <p class="note">Pickup windows fall over two days. Loads are 0.3 to 20 t.</p>`;
 }
 
@@ -363,7 +363,7 @@ function stepPair(layer) {
   <p class="lede">Two orders give six legal stop orders (pick up before you drop). The code tries all of them and keeps the cheapest that passes every rule.</p>
   <div class="ctl"><label for="pairsel">Pair</label><select id="pairsel">${topPairs().map((q, i) => `<option value="${i}" ${i === S.pair ? "selected" : ""}>${esc(byId[q.a].from)}→${esc(byId[q.a].to)} + ${esc(byId[q.b].from)}→${esc(byId[q.b].to)}</option>`).join("")}</select></div>
   <p>Best order: ${esc(seq)}.</p>
-  <div class="bars">${bar("Two trucks", alone, alone)}${bar("One truck", together, alone, "g")}</div>
+  <div class="bars">${bar("Two offers", alone, alone)}${bar("One combined offer", together, alone, "g")}</div>
   <p><b class="ok">Saves ${eur(p.saving)}</b> (${Math.round(100 * p.saving / alone)}%).</p>
   <ul class="chk">
     <li${kg <= D.truck.max_weight_kg ? "" : ' class="no"'}>Weight on board at most ${(D.truck.max_weight_kg / 1000)} t (here up to ${(kg / 1000).toFixed(1)} t)</li>
@@ -386,10 +386,10 @@ function stepDriver(layer) {
   const drive = rows.filter(r => r[0] === "drive").reduce((a, r) => a + r[2] - r[1], 0);
   const stops = b.stops.map(([k, id]) => `${k === "P" ? "pick up" : "drop"} ${esc(k === "P" ? byId[id].from : byId[id].to)}`).join(" → ");
   return `<h2>Respect EU driver hours</h2>
-  <p class="lede">This truck carries three orders: ${stops}. It saves ${eur(b.alone - b.cost)} against three separate trucks.</p>
+  <p class="lede">This load offer combines three shipments: ${stops}. It is ${eur(b.alone - b.cost)} cheaper than three separate offers.</p>
   <div class="gantt">${g}<div class="gaxis">${ticks.join("")}</div></div>
   <p>The code drives the route hour by hour. After 4.5 h at the wheel it inserts a 45 min break. After 9 h in a day it inserts an 11 h rest. Loading counts as work, not rest.</p>
-  <p>Total ${drive.toFixed(1)} h of driving over ${span.toFixed(0)} h. If a pickup window closes before the truck can legally arrive, the bundle is rejected.</p>
+  <p>Total ${drive.toFixed(1)} h of driving over ${span.toFixed(0)} h. Every offer must be drivable by a single driver within the law: if a pickup window closes before the truck can legally arrive, the bundle is never offered.</p>
   <p class="note">Based on EU Regulation 561/2006, simplified: no 10 h extension days or weekly limits.</p>`;
 }
 
@@ -417,20 +417,20 @@ function drawBundles(list, layer) {
     route(b, col, g, sel === b, sel === b ? 6 : 4);
     const pts = b.stops.map(([k, id]) => k === "P" ? byId[id].o : byId[id].d);
     const hit = el("path", { d: "M" + pts.map(pt).join("L"), fill: "none", stroke: "transparent", "stroke-width": 16 }, g);
-    const t = el("title", {}, hit); t.textContent = `Truck with ${b.ids.length} orders, click for details`;
+    const t = el("title", {}, hit); t.textContent = `Load offer with ${b.ids.length} shipments, click for details`;
     g.addEventListener("click", () => { S.truck = S.truck === key(b) ? null : key(b); render(); });
   });
   detail(sel);
 }
 function detail(b) {
   const box = $("detail");
-  if (!b) { box.innerHTML = (S.step >= 5) ? '<p class="note">Click any coloured route to see what that truck carries.</p>' : ""; return; }
+  if (!b) { box.innerHTML = (S.step >= 5) ? '<p class="note">Click any coloured route to see that load offer.</p>' : ""; return; }
   const kg = b.ids.reduce((a, id) => a + byId[id].kg, 0);
   const fill = 100 * b.tkm / (D.truck.max_weight_kg / 1000 * b.km);
   const stops = b.stops.map(([k, id]) => { const o = byId[id]; return `<li>${k === "P" ? "Pick up" : "Drop"} ${esc((o.kg / 1000).toFixed(1))} t at ${esc(k === "P" ? o.from : o.to)} <span class="note">(order ${o.id})</span></li>`; }).join("");
-  box.innerHTML = `<div class="card"><b>This truck: ${b.ids.length} orders</b><ol>${stops}</ol>
-  <div class="mini"><div><span>Route</span><b>${Math.round(b.km).toLocaleString("en-GB")} km</b></div><div><span>Cost</span><b>${eur(b.cost)}</b></div><div><span>Saving vs alone</span><b class="ok">${eur(b.alone - b.cost)}</b></div><div><span>Weight fill</span><b>${fill.toFixed(0)}%</b></div></div>
-  <p class="note" style="margin:8px 0 0">Orders ride ${(100 * b.excess_km / b.direct_km).toFixed(1)}% further than direct on average. Click the route again to clear.</p></div>`;
+  box.innerHTML = `<div class="card"><b>Load offer: ${b.ids.length} shipments</b><ol>${stops}</ol>
+  <div class="mini"><div><span>Route</span><b>${Math.round(b.km).toLocaleString("en-GB")} km</b></div><div><span>Carrier price</span><b>${eur(b.cost)}</b></div><div><span>Cheaper than separate</span><b class="ok">${eur(b.alone - b.cost)}</b></div><div><span>Weight fill</span><b>${fill.toFixed(0)}%</b></div></div>
+  <p class="note" style="margin:8px 0 0">Shipments ride ${(100 * b.excess_km / b.direct_km).toFixed(1)}% further than direct on average. Click the route again to clear.</p></div>`;
 }
 
 let timer = null, SERIES = null;
@@ -439,7 +439,7 @@ function spark(i) {
   const n = SERIES.length - 1, lo = Math.min(...SERIES), hi = Math.max(...SERIES);
   const x = k => 4 + 292 * k / n, y = v => 6 + 52 * (hi - v) / (hi - lo || 1);
   const line = SERIES.map((v, k) => `${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-  return `<svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-label="Total cost after each merge attempt"><polyline points="${line}" fill="none" stroke="var(--arrow)" stroke-width="2" vector-effect="non-scaling-stroke"/><polyline points="${SERIES.slice(0, i + 1).map((v, k) => `${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--coral)" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="${x(i)}" cy="${y(SERIES[i])}" r="4" fill="var(--coral)"/></svg><p class="note" style="margin-top:-4px">Total cost after each attempt: ${eur(SERIES[0])} → ${eur(SERIES[n])}</p>`;
+  return `<svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-label="Total carrier price after each merge attempt"><polyline points="${line}" fill="none" stroke="var(--arrow)" stroke-width="2" vector-effect="non-scaling-stroke"/><polyline points="${SERIES.slice(0, i + 1).map((v, k) => `${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--coral)" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="${x(i)}" cy="${y(SERIES[i])}" r="4" fill="var(--coral)"/></svg><p class="note" style="margin-top:-4px">Total carrier price after each attempt: ${eur(SERIES[0])} → ${eur(SERIES[n])}</p>`;
 }
 function stepGreedy(layer, top) {
   const n = D.greedy_log.length, i = S.g;
@@ -451,17 +451,17 @@ function stepGreedy(layer, top) {
     const e = D.greedy_log[i - 1];
     const A = byId[e.pair[0]], Bo = byId[e.pair[1]];
     [A, Bo].forEach(o => { const [x, y] = P(o.o); el("circle", { cx: x, cy: y, r: 13, fill: "none", stroke: "var(--coral)", "stroke-width": 4 }, top); });
-    const what = (o, ids) => ids.length > 1 ? `the ${ids.length}-order truck carrying ${esc(o.from)}→${esc(o.to)}` : `${esc(o.from)}→${esc(o.to)}`;
-    cur = `<div class="card">Next pair (saving ${eur(e.pair_saving)} on its own): combine ${what(A, e.a)} with ${what(Bo, e.b)}. ${e.accepted ? `<span class="ok">Merged into one ${e.merged.ids.length}-order truck.</span>` : `<span class="bad">${e.reason === "no feasible route" ? "Rejected: no legal route (too many stops, weight, windows or hours)." : "Rejected: costs more than keeping them apart."}</span>`}</div>`;
-  } else cur = `<div class="card">Start: every order on its own truck. Pairs are tried from the largest saving down.</div>`;
+    const what = (o, ids) => ids.length > 1 ? `the ${ids.length}-shipment offer with ${esc(o.from)}→${esc(o.to)}` : `${esc(o.from)}→${esc(o.to)}`;
+    cur = `<div class="card">Next pair (saving ${eur(e.pair_saving)} on its own): combine ${what(A, e.a)} with ${what(Bo, e.b)}. ${e.accepted ? `<span class="ok">Merged into one ${e.merged.ids.length}-shipment offer.</span>` : `<span class="bad">${e.reason === "no feasible route" ? "Rejected: no legal route (too many stops, weight, windows or hours)." : "Rejected: costs more than keeping them apart."}</span>`}</div>`;
+  } else cur = `<div class="card">Start: every shipment offered on its own. Pairs are tried from the largest saving down.</div>`;
   return `<h2>Merge greedily, biggest saving first</h2>
-  <p class="lede">Each step takes the next profitable pair. If its two orders are on different trucks, the code re-routes the combined load and keeps the merge only if it is legal and cheaper.</p>
+  <p class="lede">Each step takes the next profitable pair. If its two shipments are in different offers, the code re-routes the combined trip and keeps the merge only if it is legal and cheaper.</p>
   <div class="ctl" style="display:block"><label for="gs">Step ${i} of ${n}</label><input id="gs" type="range" min="0" max="${n}" value="${i}"></div>
   <div class="ctl"><button id="gp">${timer ? "Pause" : "Play"}</button><button id="gb">−1</button><button id="gf">+1</button><button id="ge">Jump to end</button></div>
   ${spark(i)}
   ${cur}
-  <div class="bars">${bar("Trucks", list.length, 40, "g")}${bar("Cost", cost, D.summary.baseline, "g")}</div>
-  <p class="note">Coloured lines are shared trucks; grey arrows still travel alone.</p>`;
+  <div class="bars">${bar("Load offers", list.length, 40, "g")}${bar("Carrier price", cost, D.summary.baseline, "g")}</div>
+  <p class="note">Coloured lines are combined offers; grey arrows are still offered alone.</p>`;
 }
 STEPS[5].bind = () => {
   const n = D.greedy_log.length, set = v => { S.g = Math.max(0, Math.min(n, v)); render(); $("gs")?.focus(); };
@@ -483,12 +483,12 @@ function stepOpt(layer) {
   const s = D.summary, mx = s.baseline;
   const label = { greedy: "Greedy", h3: "H3 optimiser", fast: "Fast mode", exact: "True optimum" };
   return `<h2>Then let a solver pick the best combination</h2>
-  <p class="lede">Greedy commits early. The optimiser lists many possible trucks (all good pairs and triples), then a mixed-integer program picks the set that carries every order exactly once at the lowest cost.</p>
+  <p class="lede">Greedy commits early. The optimiser lists many possible load offers (all good pairs and triples), then a mixed-integer program picks the set that covers every shipment exactly once at the lowest total carrier price.</p>
   <div class="seg" role="group" aria-label="Plan shown on map">${Object.keys(label).map(k => `<button id="so-${k}" aria-pressed="${S.sol === k}">${label[k]}</button>`).join("")}</div>
   <div class="bars">${bar("All alone · 40", s.baseline, mx)}${bar(`Greedy · ${s.trucks_greedy}`, s.greedy, mx)}${bar(`H3 optimiser · ${s.trucks_optimal}`, s.optimal, mx, "g")}${bar(`Fast mode · ${s.trucks_fast}`, s.fast, mx, "g")}${bar(`True optimum · ${s.trucks_exact}`, s.exact, mx, "c")}</div>
-  <div class="card"><b>Heuristics that keep it fast:</b> only H3 candidate pairs; triples only from each order's 6 best partners (${s.opt_triples} routed instead of ${s.exact_triples.toLocaleString("en-GB")}); greedy's trucks added as a starting point; the problem split into ${s.optimal_components} independent pieces; for big pieces, an LP relaxation fixes the obvious trucks before the integer solve.</div>
+  <div class="card"><b>Heuristics that keep it fast:</b> only H3 candidate pairs; triples only from each order's 6 best partners (${s.opt_triples} routed instead of ${s.exact_triples.toLocaleString("en-GB")}); greedy's offers added as a starting point; the problem split into ${s.optimal_components} independent pieces; for big pieces, an LP relaxation fixes the obvious trucks before the integer solve.</div>
   <div class="card"><b>Fast mode</b> adds one more trick: it scores every pair of orders at once with numpy (distances, capacity, detour and an approximate driver clock), then routes exactly only each order's 12 most promising partners, on all CPU cores. Here it takes ${(s.fast_s * 1000).toFixed(0)} ms. The next step shows how it scales.</div>
-  <p>The H3 optimiser cuts cost by ${Math.round(100 * (1 - s.optimal / s.baseline))}% against ${Math.round(100 * (1 - s.greedy / s.baseline))}% for greedy. Trying every pair and triple finds ${Math.round(100 * (1 - s.exact / s.baseline))}%, but that cannot scale beyond a few dozen orders. The gap is the price of speed: the exact plan uses a few combinations that the H3 index never proposes.</p>`;
+  <p>The H3 optimiser cuts the total price by ${Math.round(100 * (1 - s.optimal / s.baseline))}% against ${Math.round(100 * (1 - s.greedy / s.baseline))}% for greedy. Trying every pair and triple finds ${Math.round(100 * (1 - s.exact / s.baseline))}%, but that cannot scale beyond a few dozen orders. The gap is the price of speed: the exact plan uses a few combinations that the H3 index never proposes.</p>`;
 }
 STEPS[6].bind = () => ["greedy", "h3", "fast", "exact"].forEach(k => $("so-" + k).addEventListener("click", () => { S.sol = k; render(); }));
 
@@ -496,22 +496,31 @@ function stepScale(layer) {
   drawBundles(D.fast, layer);
   const B = D.benchmark;
   if (!B) return `<h2>Speed versus accuracy</h2><p class="lede">Run benchmarks/run_benchmark.py to fill this step.</p>`;
-  const name = { "brute-force": "Brute force", greedy: "Greedy (H3)", "optimal-h3": "Optimiser (H3)", fast: "Fast mode" };
+  const name = { "every-pair greedy": "Every-pair greedy", greedy: "Greedy (H3)", optimiser: "Optimiser (H3)", fast: "Fast mode", "true optimum": "True optimum" };
+  const cls = m => m === "fast" ? "c" : m === "true optimum" || m === "every-pair greedy" ? "" : "g";
+  const sizesS = [...new Set(B.small.map(r => r.orders))];
+  const acc = sizesS.map(n => {
+    const rows = B.small.filter(r => r.orders === n && r.method !== "true optimum"), mx = Math.max(5, ...rows.map(r => r.price_vs_optimum_pct));
+    return `<h3>${n} shipments</h3><div class="bars">${rows.map(r => `<div class="bar"><span>${name[r.method]}</span><div class="t"><div class="f ${cls(r.method)}" style="width:${Math.max(1, 100 * r.price_vs_optimum_pct / mx).toFixed(1)}%"></div></div><span class="v">+${r.price_vs_optimum_pct.toFixed(1)}%</span></div>`).join("")}</div>`;
+  }).join("");
   const sizes = [...new Set(B.scale.map(r => r.orders))];
-  const groups = sizes.map(n => {
+  const spd = sizes.map(n => {
     const rows = B.scale.filter(r => r.orders === n), mx = Math.max(...rows.map(r => r.seconds));
-    return `<h3>${n.toLocaleString("en-GB")} orders</h3><div class="bars">${rows.map(r => {
-      const vs = r.cost_vs_brute_pct == null ? "" : r.method === "brute-force" ? "reference" : `${r.cost_vs_brute_pct > 0 ? "+" : ""}${r.cost_vs_brute_pct}% cost`;
-      return `<div class="bar"><span>${name[r.method] || esc(r.method)}</span><div class="t"><div class="f ${r.method === "fast" ? "c" : r.method === "brute-force" ? "" : "g"}" style="width:${(100 * r.seconds / mx).toFixed(1)}%"></div></div><span class="v">${r.seconds.toFixed(1)} s</span></div><div class="note" style="margin:-4px 0 4px 10.1em">${vs}</div>`;
+    return `<h3>${n.toLocaleString("en-GB")} shipments</h3><div class="bars">${rows.map(r => {
+      const p = r.price_vs_every_pair_pct;
+      const vs = p == null ? "" : r.method === "every-pair greedy" ? "price reference" : `price ${p > 0 ? "+" : ""}${p}%`;
+      return `<div class="bar"><span>${name[r.method] || esc(r.method)}</span><div class="t"><div class="f ${cls(r.method)}" style="width:${(100 * r.seconds / mx).toFixed(1)}%"></div></div><span class="v">${r.seconds.toFixed(1)} s</span></div><div class="note" style="margin:-4px 0 4px 10.1em">${vs}</div>`;
     }).join("")}</div>`;
   }).join("");
-  const fastBig = B.scale.filter(r => r.method === "fast").at(-1), bruteBig = B.scale.filter(r => r.method === "brute-force").at(-1);
-  const sm = B.small.filter(r => r.method === "fast");
+  const sm = B.small.filter(r => r.method === "fast"), worst = Math.max(...sm.map(r => r.price_vs_optimum_pct));
+  const fb = B.scale.filter(r => r.method === "fast").at(-1), eb = B.scale.filter(r => r.method === "every-pair greedy").at(-1);
   return `<h2>Speed versus accuracy</h2>
-  <p class="lede">Benchmarks on synthetic orders across 40 European hubs. Bars show run time; the line under each says how its total cost compares with brute force (routing every pair exactly).</p>
-  <p><b class="ok">Fast mode plans ${fastBig.orders.toLocaleString("en-GB")} orders in ${fastBig.seconds} s</b>, against ${bruteBig.seconds.toFixed(1)} s for brute force, and its plan costs ${Math.abs(fastBig.cost_vs_brute_pct)}% ${fastBig.cost_vs_brute_pct < 0 ? "less" : "more"}. On instances small enough to solve exactly, it lands within ${Math.max(...sm.map(r => r.cost_vs_optimum_pct)).toFixed(1)}% of the true optimum.</p>
-  <div class="bench">${groups}</div>
-  <p class="note">The map shows the fast-mode plan for this page's 40 orders.</p>`;
+  <p class="lede">Benchmarks on synthetic shipments across 40 European hubs, on a 4-core machine.</p>
+  <p><b class="ok">Accuracy:</b> where the true optimum can be computed (every pair and every triple tried, then solved exactly), fast mode's total price is at most ${worst.toFixed(1)}% above it. Bars show how far each method lands above the optimum; shorter is better.</p>
+  <div class="bench">${acc}</div>
+  <p><b class="ok">Speed:</b> the true optimum is out of reach beyond about 100 shipments, so at scale the reference is every-pair greedy, which routes every pair exactly and then merges greedily. Fast mode plans ${fb.orders.toLocaleString("en-GB")} shipments in ${fb.seconds.toFixed(1)} s against ${eb.seconds.toFixed(1)} s, and its price is lower because its solver can revisit combinations the greedy merge has already fixed.</p>
+  <div class="bench">${spd}</div>
+  <p class="note">The map shows the fast-mode offers for this page's 40 shipments.</p>`;
 }
 
 addEventListener("keydown", e => {

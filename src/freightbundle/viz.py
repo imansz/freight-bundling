@@ -42,12 +42,12 @@ def plot_bundles(res: Result, path: str, top: int = 6) -> None:
         ax.annotate(name, (lng, lat), fontsize=6, xytext=(2, 2), textcoords="offset points")
 
     s = res.summary()
-    ax.set_title(f"{s['orders']} orders -> {s['trucks']} trucks, cost -{s['saving_pct']}% "
+    ax.set_title(f"{s['orders']} shipments -> {s['load_offers']} load offers, carrier price -{s['saving_pct']}% "
                  f"(top {min(top, len(multi))} bundles highlighted)", fontsize=10)
     ax.set_xlabel("longitude")
     ax.set_ylabel("latitude")
     ax.set_aspect(1.5)
-    ax.text(0.01, 0.01, "▲ pickup  ▼ drop  · shaded: H3 corridor (res 3, 1 ring)\ngrey: orders left on their own truck",
+    ax.text(0.01, 0.01, "▲ pickup  ▼ drop  · shaded: H3 corridor (res 3, 1 ring)\ngrey: shipments offered on their own",
             transform=ax.transAxes, fontsize=7, va="bottom")
     fig.tight_layout()
     fig.savefig(path)

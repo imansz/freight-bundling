@@ -154,8 +154,8 @@ def screen_all_pairs(
     road_factor: float | None = None,
     speed_kmh: float | None = None,
 ) -> list[tuple[Order, Order]]:
-    """Screen every pair of orders, vectorised in chunks: brute-force
-    coverage without brute-force routing."""
+    """Screen every pair of orders, vectorised in chunks: every pair is
+    looked at, but only the promising ones are routed exactly."""
     truck = truck or Truck()
     rules = rules or RouteRules()
     rf, v = _speed(rules, road_factor, speed_kmh)
@@ -234,7 +234,8 @@ def plan_fast(
     """The fast pipeline: H3 pairs -> vectorised screen -> exact routing of the
     survivors (on all cores) -> top-k triples -> pruned set-partitioning MIP
     with LP-and-fix. About 1.5 s for 1,000 orders and 5 s for 2,000, within
-    1% of the cost of routing every pair (see benchmarks/results.md)."""
+    about 1% of the true optimum where that can be computed
+    (see benchmarks/results.md)."""
     from .optimize import optimise
 
     stats: dict = {}

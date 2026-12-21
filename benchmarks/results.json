@@ -2,209 +2,197 @@
  "scale": [
   {
    "orders": 500,
-   "method": "brute-force",
-   "seconds": 0.89,
-   "trucks": 209,
+   "method": "every-pair greedy",
+   "seconds": 0.92,
+   "load_offers": 209,
    "saving_pct": 37.24,
-   "cost_vs_brute_pct": 0.0,
-   "weight_fill_pct": 33.4
+   "price_vs_every_pair_pct": 0.0
   },
   {
    "orders": 500,
    "method": "greedy",
-   "seconds": 0.44,
-   "trucks": 211,
+   "seconds": 0.45,
+   "load_offers": 211,
    "saving_pct": 35.14,
-   "cost_vs_brute_pct": 3.36,
-   "weight_fill_pct": 32.2
+   "price_vs_every_pair_pct": 3.36
   },
   {
    "orders": 500,
-   "method": "optimal-h3",
-   "seconds": 0.7,
-   "trucks": 203,
+   "method": "optimiser",
+   "seconds": 0.74,
+   "load_offers": 203,
    "saving_pct": 36.65,
-   "cost_vs_brute_pct": 0.95,
-   "weight_fill_pct": 33.0
+   "price_vs_every_pair_pct": 0.95
   },
   {
    "orders": 500,
    "method": "fast",
-   "seconds": 0.66,
-   "trucks": 209,
+   "seconds": 0.64,
+   "load_offers": 209,
    "saving_pct": 38.37,
-   "cost_vs_brute_pct": -1.8,
-   "weight_fill_pct": 34.1
+   "price_vs_every_pair_pct": -1.8
   },
   {
    "orders": 1000,
-   "method": "brute-force",
-   "seconds": 3.67,
-   "trucks": 378,
+   "method": "every-pair greedy",
+   "seconds": 3.83,
+   "load_offers": 378,
    "saving_pct": 43.6,
-   "cost_vs_brute_pct": 0.0,
-   "weight_fill_pct": 39.4
+   "price_vs_every_pair_pct": 0.0
   },
   {
    "orders": 1000,
    "method": "greedy",
-   "seconds": 1.22,
-   "trucks": 384,
+   "seconds": 1.37,
+   "load_offers": 384,
    "saving_pct": 41.75,
-   "cost_vs_brute_pct": 3.29,
-   "weight_fill_pct": 37.8
+   "price_vs_every_pair_pct": 3.29
   },
   {
    "orders": 1000,
-   "method": "optimal-h3",
-   "seconds": 2.4,
-   "trucks": 382,
+   "method": "optimiser",
+   "seconds": 2.44,
+   "load_offers": 382,
    "saving_pct": 43.21,
-   "cost_vs_brute_pct": 0.7,
-   "weight_fill_pct": 38.7
+   "price_vs_every_pair_pct": 0.7
   },
   {
    "orders": 1000,
    "method": "fast",
-   "seconds": 1.99,
-   "trucks": 395,
+   "seconds": 2.18,
+   "load_offers": 395,
    "saving_pct": 45.08,
-   "cost_vs_brute_pct": -2.62,
-   "weight_fill_pct": 40.5
+   "price_vs_every_pair_pct": -2.62
   },
   {
    "orders": 2000,
-   "method": "brute-force",
-   "seconds": 14.97,
-   "trucks": 731,
+   "method": "every-pair greedy",
+   "seconds": 14.67,
+   "load_offers": 731,
    "saving_pct": 48.85,
-   "cost_vs_brute_pct": 0.0,
-   "weight_fill_pct": 43.4
+   "price_vs_every_pair_pct": 0.0
   },
   {
    "orders": 2000,
    "method": "greedy",
-   "seconds": 4.47,
-   "trucks": 736,
+   "seconds": 4.27,
+   "load_offers": 736,
    "saving_pct": 47.26,
-   "cost_vs_brute_pct": 3.1,
-   "weight_fill_pct": 41.9
+   "price_vs_every_pair_pct": 3.1
   },
   {
    "orders": 2000,
-   "method": "optimal-h3",
-   "seconds": 22.95,
-   "trucks": 736,
+   "method": "optimiser",
+   "seconds": 22.92,
+   "load_offers": 736,
    "saving_pct": 48.91,
-   "cost_vs_brute_pct": -0.12,
-   "weight_fill_pct": 43.1
+   "price_vs_every_pair_pct": -0.12
   },
   {
    "orders": 2000,
    "method": "fast",
-   "seconds": 5.2,
-   "trucks": 778,
+   "seconds": 4.41,
+   "load_offers": 778,
    "saving_pct": 49.45,
-   "cost_vs_brute_pct": -1.17,
-   "weight_fill_pct": 43.6
+   "price_vs_every_pair_pct": -1.17
   }
  ],
  "small": [
   {
    "orders": 40,
-   "method": "brute-force",
+   "method": "every-pair greedy",
    "seconds": 0.02,
-   "trucks": 26,
+   "load_offers": 26,
    "saving_pct": 12.94,
-   "cost_vs_optimum_pct": 0.82
+   "price_vs_optimum_pct": 0.82
   },
   {
    "orders": 40,
    "method": "greedy",
    "seconds": 0.01,
-   "trucks": 29,
+   "load_offers": 29,
    "saving_pct": 9.74,
-   "cost_vs_optimum_pct": 4.52
+   "price_vs_optimum_pct": 4.52
   },
   {
    "orders": 40,
    "method": "fast",
    "seconds": 0.03,
-   "trucks": 24,
+   "load_offers": 24,
    "saving_pct": 13.49,
-   "cost_vs_optimum_pct": 0.18
+   "price_vs_optimum_pct": 0.18
   },
   {
    "orders": 40,
    "method": "true optimum",
-   "seconds": 0.41,
-   "trucks": 25,
+   "seconds": 0.4,
+   "load_offers": 25,
    "saving_pct": 13.64,
-   "cost_vs_optimum_pct": 0.0
+   "price_vs_optimum_pct": 0.0
   },
   {
    "orders": 60,
-   "method": "brute-force",
+   "method": "every-pair greedy",
    "seconds": 0.05,
-   "trucks": 34,
+   "load_offers": 34,
    "saving_pct": 19.65,
-   "cost_vs_optimum_pct": 1.46
+   "price_vs_optimum_pct": 1.46
   },
   {
    "orders": 60,
    "method": "greedy",
    "seconds": 0.02,
-   "trucks": 36,
+   "load_offers": 36,
    "saving_pct": 17.5,
-   "cost_vs_optimum_pct": 4.17
+   "price_vs_optimum_pct": 4.17
   },
   {
    "orders": 60,
    "method": "fast",
    "seconds": 0.08,
-   "trucks": 31,
+   "load_offers": 31,
    "saving_pct": 19.78,
-   "cost_vs_optimum_pct": 1.29
+   "price_vs_optimum_pct": 1.29
   },
   {
    "orders": 60,
    "method": "true optimum",
-   "seconds": 1.21,
-   "trucks": 32,
+   "seconds": 1.25,
+   "load_offers": 32,
    "saving_pct": 20.81,
-   "cost_vs_optimum_pct": 0.0
+   "price_vs_optimum_pct": 0.0
   },
   {
    "orders": 100,
-   "method": "brute-force",
+   "method": "every-pair greedy",
    "seconds": 0.1,
-   "trucks": 53,
+   "load_offers": 53,
    "saving_pct": 20.85,
-   "cost_vs_optimum_pct": 2.28
+   "price_vs_optimum_pct": 2.28
   },
   {
    "orders": 100,
    "method": "greedy",
    "seconds": 0.04,
-   "trucks": 51,
+   "load_offers": 51,
    "saving_pct": 19.77,
-   "cost_vs_optimum_pct": 3.68
+   "price_vs_optimum_pct": 3.68
   },
   {
    "orders": 100,
    "method": "fast",
-   "seconds": 0.31,
-   "trucks": 54,
+   "seconds": 0.33,
+   "load_offers": 54,
    "saving_pct": 22.53,
-   "cost_vs_optimum_pct": 0.1
+   "price_vs_optimum_pct": 0.1
   },
   {
    "orders": 100,
    "method": "true optimum",
-   "seconds": 5.39,
-   "trucks": 52,
+   "seconds": 5.46,
+   "load_offers": 52,
    "saving_pct": 22.61,
-   "cost_vs_optimum_pct": 0.0
+   "price_vs_optimum_pct": 0.0
   }
  ]
 }
