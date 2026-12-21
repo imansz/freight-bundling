@@ -61,7 +61,7 @@ from .bundler import (
 )
 from .candidates import H3Config, all_pairs, h3_pairs
 from .model import Bundle, Order, Truck
-from .routing import RouteRules, best_route, bundle_cost, standalone_cost
+from .routing import RouteRules, bundle_cost, route_many, standalone_cost
 
 
 def _triples_topk(scored: list[ScoredPair], k: int, triangles: bool = False
@@ -234,8 +234,7 @@ def optimise(
         rules.distances.prefetch(
             [[p for o in t for p in (o.origin, o.destination)] for t in triple_list]
         )
-        for t in triple_list:
-            b = best_route(t, truck, rules)
+        for t, b in zip(triple_list, route_many(triple_list, truck, rules)):
             if b is not None and bundle_cost(b, truck) < sum(alone[o.id] for o in t):
                 columns[b.ids] = b
         n_triples = len(triple_list)

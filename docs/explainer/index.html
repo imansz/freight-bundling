@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Freight bundling explained</title>
-<meta name="claude:search" content="An interactive, step-by-step explainer of a freight bundling algorithm on a map of Europe. Step through 40 part-load truck orders: H3 hexagon indexing, candidate pairs, routing a pair, EU driver-hours breaks, a greedy savings merge, and an exact set-partitioning optimiser. A KPI strip (trucks, cost, km, CO2, truck fill, detour) updates with each plan. Map with hexagons and routes beside a panel of controls and bar charts, like a transit-authority infographic.">
+<meta name="claude:search" content="An interactive, eight-step explainer of a freight bundling algorithm on a map of Europe. Step through 40 part-load truck orders: H3 hexagon indexing, candidate pairs, routing a pair, EU driver-hours breaks, a greedy savings merge, and an exact set-partitioning optimiser. A KPI strip updates with each plan, the merge plays as an animation, trucks can be clicked for details, and a final step compares speed and accuracy of each method. Map with hexagons and routes beside a panel of controls and bar charts, like a transit-authority infographic.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -87,6 +87,13 @@ input[type=range]{width:100%;padding:0;accent-color:var(--green)}
 .kgrid em{font-style:normal;font-size:13px;font-weight:600;margin-left:6px;color:light-dark(#0b7a63,#3cc9a8)}
 .kgrid em.up{color:var(--coral)}
 @media(max-width:640px){.kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#detail .card{margin-top:12px}
+#detail ol{margin:8px 0 0;padding-left:1.4em;display:grid;gap:2px}
+.mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.mini span{display:block;font-size:13px;color:var(--mute)}.mini b{font-size:18px}
+@media(max-width:600px){.mini{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.spark{width:100%;height:70px;display:block;margin:8px 0}
+.bench h3{font-size:17px;margin:16px 0 6px}
 .how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.5vw,32px);border-top:3px solid var(--ink);padding-top:18px}
 .how h3{font-size:20px;margin-bottom:6px}
 .how p{margin:0;color:var(--mute);font-size:15px}
@@ -118,7 +125,7 @@ svg text{font-family:Inter,sans-serif}
     <nav class="steps" id="steps" aria-label="Steps"></nav>
     <div class="kpis"><p class="kcap" id="kcap"></p><div class="kgrid" id="kpis"></div></div>
     <div class="stage">
-      <div class="map"><svg id="map" role="img" aria-label="Map of the orders and bundles"></svg></div>
+      <div><div class="map"><svg id="map" role="img" aria-label="Map of the orders and bundles"></svg></div><div id="detail"></div></div>
       <div class="panel" id="panel" aria-live="polite"></div>
     </div>
   </div>
@@ -142,7 +149,7 @@ const eur = x => "€" + Math.round(x).toLocaleString("en-GB");
 const NS = "http://www.w3.org/2000/svg";
 const PAL = ["#e4572e","#2f6fd1","#0b8a73","#b5179e","#e6a100","#5a4fcf","#d1495b","#00a6a6","#8a5a00","#6a994e","#c44536","#3a86ff","#ff006e","#2a9d8f","#9c6644","#7b2cbf","#f4a261","#118ab2"];
 
-let D, LAND, S = { step: 0, sel: null, pair: 0, g: 8, sol: "h3" };
+let D, LAND, S = { step: 0, sel: null, pair: 0, g: 8, sol: "fast", truck: null };
 const hot = window.claude?.hot;
 
 const W = 1000, B = { lng0: 0.6, lng1: 15.8, lat0: 44.5, lat1: 54.4 };
@@ -231,7 +238,8 @@ function kpi(list) {
 }
 function planForStep() {
   if (S.step === 5) return [`Greedy plan after ${S.g} of ${D.greedy_log.length} merge attempts`, greedyState(S.g)];
-  if (S.step === 6) return [{ greedy: "Greedy plan", h3: "H3 optimiser plan", exact: "True optimum" }[S.sol], { greedy: D.greedy, h3: D.optimal, exact: D.exact }[S.sol]];
+  if (S.step === 6) return [{ greedy: "Greedy plan", h3: "H3 optimiser plan", fast: "Fast-mode plan", exact: "True optimum" }[S.sol], { greedy: D.greedy, h3: D.optimal, fast: D.fast, exact: D.exact }[S.sol]];
+  if (S.step === 7) return ["Fast-mode plan", D.fast];
   return ["Every order on its own truck (the starting point)", D.orders.map(single)];
 }
 function kpis() {
@@ -266,6 +274,7 @@ const STEPS = [
   { t: "5. Driver hours", f: stepDriver },
   { t: "6. Greedy merge", f: stepGreedy },
   { t: "7. Optimiser", f: stepOpt },
+  { t: "8. Speed", f: stepScale },
 ];
 
 function nav() {
@@ -273,7 +282,7 @@ function nav() {
   STEPS.forEach((_, i) => $("st" + i).addEventListener("click", () => go(i)));
 }
 
-function go(i) { S.step = Math.max(0, Math.min(STEPS.length - 1, i)); try { history.replaceState(null, "", "#step-" + (S.step + 1)); } catch (e) {} render(); $("st" + S.step)?.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+function go(i) { S.truck = null; S.step = Math.max(0, Math.min(STEPS.length - 1, i)); try { history.replaceState(null, "", "#step-" + (S.step + 1)); } catch (e) {} render(); $("st" + S.step)?.scrollIntoView({ block: "nearest", inline: "nearest" }); }
 
 function footerNav() {
   return `<div class="nav2"><button id="prev" ${S.step === 0 ? "disabled" : ""}>Back</button><button id="next" class="primary" ${S.step === STEPS.length - 1 ? "disabled" : ""}>Next step</button></div>`;
@@ -284,6 +293,7 @@ function render() {
   const g = base();
   const layer = el("g", {}, svg);
   const top = el("g", {}, svg);
+  $("detail").innerHTML = "";
   const html = STEPS[S.step].f(layer, top);
   hubs(top);
   $("panel").innerHTML = html + footerNav();
@@ -396,12 +406,41 @@ function greedyState(i) {
   return Object.values(bundles);
 }
 
+function key(b) { return b.ids.join("-"); }
 function drawBundles(list, layer) {
   let c = 0;
-  list.filter(b => b.ids.length === 1).forEach(b => arrow(byId[b.ids[0]], layer, { op: .3, click: false }));
-  list.filter(b => b.ids.length > 1).sort((a, b) => b.ids.length - a.ids.length).forEach(b => route(b, PAL[c++ % PAL.length], layer, false, 4));
+  const sel = list.find(b => key(b) === S.truck);
+  list.filter(b => b.ids.length === 1).forEach(b => arrow(byId[b.ids[0]], layer, { op: sel ? .15 : .3, click: false }));
+  list.filter(b => b.ids.length > 1).sort((a, b) => b.ids.length - a.ids.length).forEach(b => {
+    const col = PAL[c++ % PAL.length], on = !sel || sel === b;
+    const g = el("g", { style: "cursor:pointer", opacity: on ? 1 : .18 }, layer);
+    route(b, col, g, sel === b, sel === b ? 6 : 4);
+    const pts = b.stops.map(([k, id]) => k === "P" ? byId[id].o : byId[id].d);
+    const hit = el("path", { d: "M" + pts.map(pt).join("L"), fill: "none", stroke: "transparent", "stroke-width": 16 }, g);
+    const t = el("title", {}, hit); t.textContent = `Truck with ${b.ids.length} orders, click for details`;
+    g.addEventListener("click", () => { S.truck = S.truck === key(b) ? null : key(b); render(); });
+  });
+  detail(sel);
+}
+function detail(b) {
+  const box = $("detail");
+  if (!b) { box.innerHTML = (S.step >= 5) ? '<p class="note">Click any coloured route to see what that truck carries.</p>' : ""; return; }
+  const kg = b.ids.reduce((a, id) => a + byId[id].kg, 0);
+  const fill = 100 * b.tkm / (D.truck.max_weight_kg / 1000 * b.km);
+  const stops = b.stops.map(([k, id]) => { const o = byId[id]; return `<li>${k === "P" ? "Pick up" : "Drop"} ${esc((o.kg / 1000).toFixed(1))} t at ${esc(k === "P" ? o.from : o.to)} <span class="note">(order ${o.id})</span></li>`; }).join("");
+  box.innerHTML = `<div class="card"><b>This truck: ${b.ids.length} orders</b><ol>${stops}</ol>
+  <div class="mini"><div><span>Route</span><b>${Math.round(b.km).toLocaleString("en-GB")} km</b></div><div><span>Cost</span><b>${eur(b.cost)}</b></div><div><span>Saving vs alone</span><b class="ok">${eur(b.alone - b.cost)}</b></div><div><span>Weight fill</span><b>${fill.toFixed(0)}%</b></div></div>
+  <p class="note" style="margin:8px 0 0">Orders ride ${(100 * b.excess_km / b.direct_km).toFixed(1)}% further than direct on average. Click the route again to clear.</p></div>`;
 }
 
+let timer = null, SERIES = null;
+function spark(i) {
+  if (!SERIES) SERIES = Array.from({ length: D.greedy_log.length + 1 }, (_, k) => greedyState(k).reduce((a, b) => a + b.cost, 0));
+  const n = SERIES.length - 1, lo = Math.min(...SERIES), hi = Math.max(...SERIES);
+  const x = k => 4 + 292 * k / n, y = v => 6 + 52 * (hi - v) / (hi - lo || 1);
+  const line = SERIES.map((v, k) => `${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  return `<svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-label="Total cost after each merge attempt"><polyline points="${line}" fill="none" stroke="var(--arrow)" stroke-width="2" vector-effect="non-scaling-stroke"/><polyline points="${SERIES.slice(0, i + 1).map((v, k) => `${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--coral)" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="${x(i)}" cy="${y(SERIES[i])}" r="4" fill="var(--coral)"/></svg><p class="note" style="margin-top:-4px">Total cost after each attempt: ${eur(SERIES[0])} → ${eur(SERIES[n])}</p>`;
+}
 function stepGreedy(layer, top) {
   const n = D.greedy_log.length, i = S.g;
   const list = greedyState(i);
@@ -418,7 +457,8 @@ function stepGreedy(layer, top) {
   return `<h2>Merge greedily, biggest saving first</h2>
   <p class="lede">Each step takes the next profitable pair. If its two orders are on different trucks, the code re-routes the combined load and keeps the merge only if it is legal and cheaper.</p>
   <div class="ctl" style="display:block"><label for="gs">Step ${i} of ${n}</label><input id="gs" type="range" min="0" max="${n}" value="${i}"></div>
-  <div class="ctl"><button id="gb">−1</button><button id="gf">+1</button><button id="ge">Jump to end</button></div>
+  <div class="ctl"><button id="gp">${timer ? "Pause" : "Play"}</button><button id="gb">−1</button><button id="gf">+1</button><button id="ge">Jump to end</button></div>
+  ${spark(i)}
   ${cur}
   <div class="bars">${bar("Trucks", list.length, 40, "g")}${bar("Cost", cost, D.summary.baseline, "g")}</div>
   <p class="note">Coloured lines are shared trucks; grey arrows still travel alone.</p>`;
@@ -429,21 +469,50 @@ STEPS[5].bind = () => {
   $("gb").addEventListener("click", () => set(S.g - 1));
   $("gf").addEventListener("click", () => set(S.g + 1));
   $("ge").addEventListener("click", () => set(n));
+  $("gp").addEventListener("click", () => {
+    if (timer) { clearInterval(timer); timer = null; render(); return; }
+    if (S.g >= n) S.g = 0;
+    timer = setInterval(() => { if (S.step !== 5 || S.g >= n) { clearInterval(timer); timer = null; render(); return; } S.g++; render(); }, 450);
+    render();
+  });
 };
 
 function stepOpt(layer) {
-  const sols = { greedy: D.greedy, h3: D.optimal, exact: D.exact };
+  const sols = { greedy: D.greedy, h3: D.optimal, fast: D.fast, exact: D.exact };
   drawBundles(sols[S.sol], layer);
   const s = D.summary, mx = s.baseline;
-  const label = { greedy: "Greedy", h3: "H3 optimiser", exact: "True optimum" };
+  const label = { greedy: "Greedy", h3: "H3 optimiser", fast: "Fast mode", exact: "True optimum" };
   return `<h2>Then let a solver pick the best combination</h2>
   <p class="lede">Greedy commits early. The optimiser lists many possible trucks (all good pairs and triples), then a mixed-integer program picks the set that carries every order exactly once at the lowest cost.</p>
   <div class="seg" role="group" aria-label="Plan shown on map">${Object.keys(label).map(k => `<button id="so-${k}" aria-pressed="${S.sol === k}">${label[k]}</button>`).join("")}</div>
-  <div class="bars">${bar("All alone · 40", s.baseline, mx)}${bar(`Greedy · ${s.trucks_greedy}`, s.greedy, mx)}${bar(`H3 optimiser · ${s.trucks_optimal}`, s.optimal, mx, "g")}${bar(`True optimum · ${s.trucks_exact}`, s.exact, mx, "c")}</div>
-  <div class="card"><b>Heuristics that keep it fast:</b> only H3 candidate pairs; triples only from each order's 6 best partners (${s.opt_triples} routed instead of ${s.exact_triples.toLocaleString("en-GB")}); greedy's trucks added as a starting point; the problem split into ${s.optimal_components} independent pieces; for big pieces, an LP relaxation fixes the obvious trucks before the integer solve. At 2,000 orders this takes 34 s and beats routing every pair greedily.</div>
+  <div class="bars">${bar("All alone · 40", s.baseline, mx)}${bar(`Greedy · ${s.trucks_greedy}`, s.greedy, mx)}${bar(`H3 optimiser · ${s.trucks_optimal}`, s.optimal, mx, "g")}${bar(`Fast mode · ${s.trucks_fast}`, s.fast, mx, "g")}${bar(`True optimum · ${s.trucks_exact}`, s.exact, mx, "c")}</div>
+  <div class="card"><b>Heuristics that keep it fast:</b> only H3 candidate pairs; triples only from each order's 6 best partners (${s.opt_triples} routed instead of ${s.exact_triples.toLocaleString("en-GB")}); greedy's trucks added as a starting point; the problem split into ${s.optimal_components} independent pieces; for big pieces, an LP relaxation fixes the obvious trucks before the integer solve.</div>
+  <div class="card"><b>Fast mode</b> adds one more trick: it scores every pair of orders at once with numpy (distances, capacity, detour and an approximate driver clock), then routes exactly only each order's 12 most promising partners, on all CPU cores. Here it takes ${(s.fast_s * 1000).toFixed(0)} ms. The next step shows how it scales.</div>
   <p>The H3 optimiser cuts cost by ${Math.round(100 * (1 - s.optimal / s.baseline))}% against ${Math.round(100 * (1 - s.greedy / s.baseline))}% for greedy. Trying every pair and triple finds ${Math.round(100 * (1 - s.exact / s.baseline))}%, but that cannot scale beyond a few dozen orders. The gap is the price of speed: the exact plan uses a few combinations that the H3 index never proposes.</p>`;
 }
-STEPS[6].bind = () => ["greedy", "h3", "exact"].forEach(k => $("so-" + k).addEventListener("click", () => { S.sol = k; render(); }));
+STEPS[6].bind = () => ["greedy", "h3", "fast", "exact"].forEach(k => $("so-" + k).addEventListener("click", () => { S.sol = k; render(); }));
+
+function stepScale(layer) {
+  drawBundles(D.fast, layer);
+  const B = D.benchmark;
+  if (!B) return `<h2>Speed versus accuracy</h2><p class="lede">Run benchmarks/run_benchmark.py to fill this step.</p>`;
+  const name = { "brute-force": "Brute force", greedy: "Greedy (H3)", "optimal-h3": "Optimiser (H3)", fast: "Fast mode" };
+  const sizes = [...new Set(B.scale.map(r => r.orders))];
+  const groups = sizes.map(n => {
+    const rows = B.scale.filter(r => r.orders === n), mx = Math.max(...rows.map(r => r.seconds));
+    return `<h3>${n.toLocaleString("en-GB")} orders</h3><div class="bars">${rows.map(r => {
+      const vs = r.cost_vs_brute_pct == null ? "" : r.method === "brute-force" ? "reference" : `${r.cost_vs_brute_pct > 0 ? "+" : ""}${r.cost_vs_brute_pct}% cost`;
+      return `<div class="bar"><span>${name[r.method] || esc(r.method)}</span><div class="t"><div class="f ${r.method === "fast" ? "c" : r.method === "brute-force" ? "" : "g"}" style="width:${(100 * r.seconds / mx).toFixed(1)}%"></div></div><span class="v">${r.seconds.toFixed(1)} s</span></div><div class="note" style="margin:-4px 0 4px 10.1em">${vs}</div>`;
+    }).join("")}</div>`;
+  }).join("");
+  const fastBig = B.scale.filter(r => r.method === "fast").at(-1), bruteBig = B.scale.filter(r => r.method === "brute-force").at(-1);
+  const sm = B.small.filter(r => r.method === "fast");
+  return `<h2>Speed versus accuracy</h2>
+  <p class="lede">Benchmarks on synthetic orders across 40 European hubs. Bars show run time; the line under each says how its total cost compares with brute force (routing every pair exactly).</p>
+  <p><b class="ok">Fast mode plans ${fastBig.orders.toLocaleString("en-GB")} orders in ${fastBig.seconds} s</b>, against ${bruteBig.seconds.toFixed(1)} s for brute force, and its plan costs ${Math.abs(fastBig.cost_vs_brute_pct)}% ${fastBig.cost_vs_brute_pct < 0 ? "less" : "more"}. On instances small enough to solve exactly, it lands within ${Math.max(...sm.map(r => r.cost_vs_optimum_pct)).toFixed(1)}% of the true optimum.</p>
+  <div class="bench">${groups}</div>
+  <p class="note">The map shows the fast-mode plan for this page's 40 orders.</p>`;
+}
 
 addEventListener("keydown", e => {
   if (e.target.closest?.("input,select")) return;

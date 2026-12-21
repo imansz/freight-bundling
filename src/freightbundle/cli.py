@@ -28,6 +28,7 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--exhaustive", action="store_true", help="route every pair (slow baseline)")
     b.add_argument("--corridor-rings", type=int, default=1)
     b.add_argument("--optimise", action="store_true", help="solve the set-partitioning MIP after greedy")
+    b.add_argument("--fast", action="store_true", help="fast pipeline: screened pairs + pruned MIP (seconds)")
     b.add_argument("--osrm", metavar="URL", help="use road distances from this OSRM server, e.g. http://localhost:5000")
     b.add_argument("--no-driver-rules", action="store_true", help="ignore EU driver hours")
     b.add_argument("--plot", help="save a map of the bundles to this PNG")
@@ -48,6 +49,10 @@ def main(argv: list[str] | None = None) -> None:
     cands = lambda os: h3_pairs(os, cfg)  # noqa: E731
     if a.exhaustive:
         res = bundle_exhaustive(orders, rules=rules)
+    elif a.fast:
+        from .fast import plan_fast
+
+        res = plan_fast(orders, rules=rules, config=cfg)
     elif a.optimise:
         res = optimise(orders, candidate_fn=cands, rules=rules)
     else:

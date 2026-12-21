@@ -164,16 +164,21 @@ def simulate(orders, seq, legs, t_start: float, rules: RouteRules, log: list | N
 
 
 def best_route(
-    orders: list[Order], truck: Truck | None = None, rules: RouteRules | None = None
+    orders: list[Order], truck: Truck | None = None, rules: RouteRules | None = None,
+    max_km: float = float("inf"),
 ) -> Bundle | None:
-    """Cheapest feasible bundle for these orders, or None if none exists."""
+    """Cheapest feasible bundle for these orders, or None if none exists.
+
+    ``max_km`` prunes the search: sequences are abandoned as soon as they pass
+    it. Pass the break-even distance when only money-saving bundles matter.
+    """
     truck = truck or Truck()
     rules = rules or RouteRules()
     if 2 * len(orders) > truck.max_stops:
         return None
 
     km, hrs = _matrices(orders, rules)
-    best_d = float("inf")
+    best_d = max_km
     best_seq = None
     for seq in sequences(len(orders)):
         d = _evaluate(orders, seq, truck, rules, best_d, km, hrs)
@@ -208,6 +213,12 @@ def timeline(b: Bundle, rules: RouteRules | None = None) -> list[tuple[str, floa
         if simulate(orders, seq, legs, t0, rules, log) is not None:
             return log
     raise ValueError("bundle has no feasible schedule")
+
+
+def break_even_km(orders: list[Order], truck: Truck, rules: RouteRules) -> float:
+    """Longest route for which one truck is still cheaper than each order alone."""
+    alone = sum(standalone_cost(o, truck, rules) for o in orders)
+    return (alone - truck.fixed_cost) / truck.cost_per_km
 
 
 def bundle_cost(b: Bundle, truck: Truck) -> float:
@@ -255,3 +266,45 @@ def route_metrics(b: Bundle, rules: RouteRules | None = None) -> dict:
             excess += (dist - picked_at[o.id]) - d
     return {"km": dist, "tkm": tkm, "lm_km": lmkm, "empty_km": empty,
             "excess_km": max(0.0, excess), "direct_km": direct}
+
+
+# -- parallel routing ------------------------------------------------------
+_CTX: tuple | None = None
+
+
+def _route_chunk(chunk):
+    truck, rules = _CTX
+    return [best_route(g, truck, rules, max_km=break_even_km(g, truck, rules)) for g in chunk]
+
+
+def route_many(groups: list[list[Order]], truck: Truck, rules: RouteRules,
+               workers: int | None = None, min_parallel: int = 3000) -> list[Bundle | None]:
+    """``best_route`` for many groups, each pruned at its break-even distance.
+
+    Large batches are split over CPU cores (Linux/macOS fork). Only used with
+    in-memory distances: an OSRM cache holds a database connection, which
+    must not be shared across processes.
+    """
+    import multiprocessing as mp
+    import os
+
+    global _CTX
+    workers = workers or os.cpu_count() or 1
+    parallel = (workers > 1 and len(groups) >= min_parallel
+                and isinstance(rules.distances, HaversineDistances)
+                and "fork" in mp.get_all_start_methods())
+    _CTX = (truck, rules)
+    if not parallel:
+        return _route_chunk(groups)
+    size = -(-len(groups) // (workers * 4))
+    chunks = [groups[i:i + size] for i in range(0, len(groups), size)]
+    import warnings
+
+    with warnings.catch_warnings():
+        # Python warns that fork() after threads have started can deadlock.
+        # The workers only run pure-Python routing and never touch locks held
+        # by those threads (numpy/HiGHS pools); pass workers=1 to avoid fork.
+        warnings.simplefilter("ignore", DeprecationWarning)
+        with mp.get_context("fork").Pool(workers) as pool:
+            parts = pool.map(_route_chunk, chunks)
+    return [b for part in parts for b in part]

@@ -20,7 +20,7 @@ from typing import Callable, Iterable
 
 from .candidates import H3Config, all_pairs, h3_pairs
 from .model import Bundle, Order, Truck
-from .routing import RouteRules, best_route, bundle_cost, direct_km, standalone_cost
+from .routing import RouteRules, best_route, bundle_cost, direct_km, route_many, standalone_cost
 
 CandidateFn = Callable[[list[Order]], Iterable[tuple[Order, Order]]]
 
@@ -104,8 +104,8 @@ def score_pairs(
     rules.distances.prefetch([(a.origin, a.destination, b.origin, b.destination) for a, b in pairs])
     alone = {o.id: standalone_cost(o, truck, rules) for o in orders}
     out: list[ScoredPair] = []
-    for a, b in pairs:
-        pb = best_route([a, b], truck, rules)
+    routed = route_many([[a, b] for a, b in pairs], truck, rules)
+    for (a, b), pb in zip(pairs, routed):
         if pb is None:
             continue
         saving = alone[a.id] + alone[b.id] - bundle_cost(pb, truck)

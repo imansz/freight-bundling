@@ -8,7 +8,7 @@ Road freight in Europe runs with a lot of empty space: many trucks leave half fu
 
 This repository is a clean-room re-implementation of an approach I worked on as a data scientist at a European freight platform. All data here is synthetic; no company code or data is used.
 
-**[Interactive explainer](docs/explainer/index.html)**: seven steps on a map, from raw orders to the optimal plan, with live KPIs. Serve it with `python -m http.server -d docs/explainer`.
+**[Interactive explainer](docs/explainer/index.html)**: eight steps on a map, from raw orders to the optimal plan, with live KPIs, merge playback, clickable trucks and a speed-versus-accuracy chart. Serve it with `python -m http.server -d docs/explainer`.
 
 ## The idea
 
@@ -45,34 +45,57 @@ The public demo server works for small tests (Rotterdam→Munich: 840 km, 10.6 h
 
 `result.kpis()` reports trucks, orders per truck, cost and saving, truck km and km saved, CO2 saved (assumed 0.85 kg per truck-km), weight and floor fill (tonne-km and loading-metre-km carried over capacity × km), empty km share, and the average extra km each order rides.
 
+## Fast mode
+
+`plan_fast(orders)` plans 1,000 orders in about 2 s and 2,000 in about 5 s:
+
+1. **Screen every pair at once with numpy.** For all n²/2 pairs (in chunks; above 3,000 orders, only H3 candidate pairs) compute the six stop orders' distances, capacity and detour limits exactly, and time windows with an approximate driver clock. Pairs that cannot save money are dropped.
+2. **Keep each order's 12 most promising partners** and route only those exactly, in parallel on all CPU cores, abandoning any stop order as soon as it passes the break-even distance.
+3. **Pruned optimiser:** triples from each order's best partners, each order's 20 best bundles as columns, LP-and-fix, a 3 s time limit.
+
+Every bundle in the final plan is still routed and checked exactly; the screen can only miss bundles, never accept an illegal one.
+
 ## Results
 
-Synthetic orders from a gravity model over 40 European freight hubs, five-day horizon, 1.60 EUR/km plus 120 EUR per truck dispatched, driver-hours rules on. "greedy-exhaustive" routes every pair of orders.
+Synthetic orders from a gravity model over 40 European freight hubs, five-day horizon, 1.60 EUR/km plus 120 EUR per truck dispatched, driver-hours rules on, 4 CPU cores. "Brute force" routes every pair of orders exactly and merges greedily.
 
-| orders | method | pairs routed | runtime (s) | trucks | cost saving | vs greedy-exhaustive | MIP gap |
-|---:|---|---:|---:|---:|---:|---:|---:|
-| 500 | greedy-exhaustive | 124,750 | 4.8 | 209 | 37.2% | 100% | |
-| 500 | greedy (H3) | 17,137 | 0.8 | 211 | 35.1% | 94% | |
-| 500 | optimal (H3) | 17,137 | 1.6 | 203 | 36.6% | 98% | 0.13% |
-| 1,000 | greedy-exhaustive | 499,500 | 19.5 | 378 | 43.6% | 100% | |
-| 1,000 | greedy (H3) | 68,065 | 3.2 | 384 | 41.7% | 96% | |
-| 1,000 | optimal (H3) | 68,065 | 5.8 | 382 | 43.2% | 99% | 0.57% |
-| 2,000 | greedy-exhaustive | 1,999,000 | 78.3 | 731 | 48.8% | 100% | |
-| 2,000 | greedy (H3) | 281,626 | 12.5 | 736 | 47.3% | 97% | |
-| 2,000 | optimal (H3) | 281,626 | 34.2 | 736 | 48.9% | 100% | 0.52% |
+| orders | method | runtime (s) | trucks | cost saving | cost vs brute force |
+|---:|---|---:|---:|---:|---:|
+| 500 | brute-force | 0.89 | 209 | 37.24% | +0.00% |
+| 500 | greedy | 0.44 | 211 | 35.14% | +3.36% |
+| 500 | optimal-h3 | 0.7 | 203 | 36.65% | +0.95% |
+| 500 | fast | 0.66 | 209 | 38.37% | -1.80% |
+| 1,000 | brute-force | 3.67 | 378 | 43.6% | +0.00% |
+| 1,000 | greedy | 1.22 | 384 | 41.75% | +3.29% |
+| 1,000 | optimal-h3 | 2.4 | 382 | 43.21% | +0.70% |
+| 1,000 | fast | 1.99 | 395 | 45.08% | -2.62% |
+| 2,000 | brute-force | 14.97 | 731 | 48.85% | +0.00% |
+| 2,000 | greedy | 4.47 | 736 | 47.26% | +3.10% |
+| 2,000 | optimal-h3 | 22.95 | 736 | 48.91% | -0.12% |
+| 2,000 | fast | 5.2 | 778 | 49.45% | -1.17% |
 
-At 2,000 orders the H3 optimiser routes 14% of the pairs and beats greedy over every pair, in less than half the time. The heuristics took the optimiser from 158 s to 6 s at 1,000 orders.
+Small instances, against the true optimum (every pair and triple):
 
-On small instances we can afford the true optimum (every pair and every triple):
+| orders | method | runtime (s) | trucks | cost saving | cost vs optimum |
+|---:|---|---:|---:|---:|---:|
+| 40 | brute-force | 0.02 | 26 | 12.94% | +0.82% |
+| 40 | greedy | 0.01 | 29 | 9.74% | +4.52% |
+| 40 | fast | 0.03 | 24 | 13.49% | +0.18% |
+| 40 | true optimum | 0.41 | 25 | 13.64% | +0.00% |
+| 60 | brute-force | 0.05 | 34 | 19.65% | +1.46% |
+| 60 | greedy | 0.02 | 36 | 17.5% | +4.17% |
+| 60 | fast | 0.08 | 31 | 19.78% | +1.29% |
+| 60 | true optimum | 1.21 | 32 | 20.81% | +0.00% |
+| 100 | brute-force | 0.1 | 53 | 20.85% | +2.28% |
+| 100 | greedy | 0.04 | 51 | 19.77% | +3.68% |
+| 100 | fast | 0.31 | 54 | 22.53% | +0.10% |
+| 100 | true optimum | 5.39 | 52 | 22.61% | +0.00% |
 
-| orders | greedy (H3) | optimal (H3) | true optimum |
-|---:|---:|---:|---:|
-| 40 | 9.7% (71%) | 11.7% (85%) | 13.6% |
-| 60 | 17.5% (84%) | 19.1% (92%) | 20.8% |
+Fast mode is faster than brute force and finds a cheaper plan, because its optimiser can choose triples and better combinations that a greedy merge cannot. On instances small enough to solve exactly it lands within 0.1–1.3% of the true optimum. At 5,000 orders it takes about 21 s.
 
-Percentages are cost savings; brackets give the share of the optimum's saving. Full output: [`benchmarks/results.md`](benchmarks/results.md). Reproduce with `python benchmarks/run_benchmark.py`.
+Fast mode can use more trucks than brute force while costing less: with 120 EUR per truck and 1.60 EUR per km, saving 75 km is worth an extra truck. Change `Truck(fixed_cost=...)` to weigh trucks differently.
 
-Savings grow with volume because denser networks offer more matches, which is the economic case for a freight marketplace. The absolute numbers depend on the synthetic data and cost model; the comparison between methods is the point.
+Reproduce with `python benchmarks/run_benchmark.py`.
 
 ## Usage
 
@@ -80,6 +103,7 @@ Savings grow with volume because denser networks offer more matches, which is th
 pip install -e ".[dev]"
 freightbundle generate 1000 -o orders.csv
 freightbundle bundle orders.csv --plot map.png --json bundles.json      # greedy
+freightbundle bundle orders.csv --fast                                  # seconds, near-optimal
 freightbundle bundle orders.csv --optimise                              # MIP
 freightbundle bundle orders.csv --optimise --osrm http://localhost:5000 # road distances
 freightbundle bundle orders.csv --exhaustive                            # slow baseline
@@ -87,12 +111,11 @@ pytest
 ```
 
 ```python
-from freightbundle import generate_orders, bundle_orders, optimise
+from freightbundle import generate_orders, plan_fast
 
 orders = generate_orders(1000)
-greedy = bundle_orders(orders)
-best = optimise(orders)
-print(best.summary(), best.kpis())
+plan = plan_fast(orders)          # ~2 s
+print(plan.summary(), plan.kpis())
 ```
 
 ## Layout
@@ -105,6 +128,7 @@ print(best.summary(), best.kpis())
 | `src/freightbundle/distances.py` | straight-line and OSRM road distances, H3-snapped SQLite cache |
 | `src/freightbundle/bundler.py` | savings-based greedy merge, results and KPIs |
 | `src/freightbundle/optimize.py` | set-partitioning MIP with the speed-up heuristics |
+| `src/freightbundle/fast.py` | vectorised pair screening and the fast pipeline |
 | `src/freightbundle/data.py` | synthetic gravity-model orders, CSV in and out |
 | `src/freightbundle/viz.py` | static map of bundles with their H3 corridors |
 | `docs/explainer/` | interactive step-by-step explainer (`examples/explainer_data.py` builds its data) |

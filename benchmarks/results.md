@@ -1,22 +1,31 @@
-| orders | method | pairs routed | runtime (s) | trucks | cost saving | vs greedy-exhaustive | MIP gap | weight fill |
-|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| 500 | greedy-exhaustive | 124,750 | 4.8 | 209 | 37.2% | 100% |  | 33% |
-| 500 | greedy | 17,137 | 0.8 | 211 | 35.1% | 94% |  | 32% |
-| 500 | optimal-h3 | 17,137 | 1.6 | 203 | 36.6% | 98% | 0.13% | 33% |
-| 1,000 | greedy-exhaustive | 499,500 | 19.5 | 378 | 43.6% | 100% |  | 39% |
-| 1,000 | greedy | 68,065 | 3.2 | 384 | 41.7% | 96% |  | 38% |
-| 1,000 | optimal-h3 | 68,065 | 5.8 | 382 | 43.2% | 99% | 0.57% | 39% |
-| 2,000 | greedy-exhaustive | 1,999,000 | 78.3 | 731 | 48.8% | 100% |  | 43% |
-| 2,000 | greedy | 281,626 | 12.5 | 736 | 47.3% | 97% |  | 42% |
-| 2,000 | optimal-h3 | 281,626 | 34.2 | 736 | 48.9% | 100% | 0.52% | 43% |
+| orders | method | runtime (s) | trucks | cost saving | cost vs brute force |
+|---:|---|---:|---:|---:|---:|
+| 500 | brute-force | 0.89 | 209 | 37.24% | +0.00% |
+| 500 | greedy | 0.44 | 211 | 35.14% | +3.36% |
+| 500 | optimal-h3 | 0.7 | 203 | 36.65% | +0.95% |
+| 500 | fast | 0.66 | 209 | 38.37% | -1.80% |
+| 1,000 | brute-force | 3.67 | 378 | 43.6% | +0.00% |
+| 1,000 | greedy | 1.22 | 384 | 41.75% | +3.29% |
+| 1,000 | optimal-h3 | 2.4 | 382 | 43.21% | +0.70% |
+| 1,000 | fast | 1.99 | 395 | 45.08% | -2.62% |
+| 2,000 | brute-force | 14.97 | 731 | 48.85% | +0.00% |
+| 2,000 | greedy | 4.47 | 736 | 47.26% | +3.10% |
+| 2,000 | optimal-h3 | 22.95 | 736 | 48.91% | -0.12% |
+| 2,000 | fast | 5.2 | 778 | 49.45% | -1.17% |
 
 Small instances, against the true optimum (every pair and triple):
 
-| orders | method | runtime (s) | trucks | cost saving | share of optimum saving |
+| orders | method | runtime (s) | trucks | cost saving | cost vs optimum |
 |---:|---|---:|---:|---:|---:|
-| 40 | greedy | 0.01 | 29 | 9.7% | 71% |
-| 40 | optimal-h3 | 0.03 | 28 | 11.7% | 85% |
-| 40 | optimal-exhaustive | 2.26 | 25 | 13.6% | 100% |
-| 60 | greedy | 0.02 | 36 | 17.5% | 84% |
-| 60 | optimal-h3 | 0.09 | 33 | 19.1% | 92% |
-| 60 | optimal-exhaustive | 7.70 | 32 | 20.8% | 100% |
+| 40 | brute-force | 0.02 | 26 | 12.94% | +0.82% |
+| 40 | greedy | 0.01 | 29 | 9.74% | +4.52% |
+| 40 | fast | 0.03 | 24 | 13.49% | +0.18% |
+| 40 | true optimum | 0.41 | 25 | 13.64% | +0.00% |
+| 60 | brute-force | 0.05 | 34 | 19.65% | +1.46% |
+| 60 | greedy | 0.02 | 36 | 17.5% | +4.17% |
+| 60 | fast | 0.08 | 31 | 19.78% | +1.29% |
+| 60 | true optimum | 1.21 | 32 | 20.81% | +0.00% |
+| 100 | brute-force | 0.1 | 53 | 20.85% | +2.28% |
+| 100 | greedy | 0.04 | 51 | 19.77% | +3.68% |
+| 100 | fast | 0.31 | 54 | 22.53% | +0.10% |
+| 100 | true optimum | 5.39 | 52 | 22.61% | +0.00% |

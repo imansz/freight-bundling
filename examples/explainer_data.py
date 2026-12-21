@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 from itertools import combinations
 
 import h3
 
-from freightbundle import H3Config, RouteRules, Truck, generate_orders, optimise
+from freightbundle import H3Config, RouteRules, Truck, generate_orders, optimise, plan_fast
 from freightbundle.bundler import greedy_merge, score_pairs
 from freightbundle.candidates import LaneIndex, corridor, h3_pairs
 from freightbundle.data import HUBS
@@ -40,6 +41,8 @@ def build(seed: int, n: int):
     greedy = greedy_merge(orders, scored, truck, rules, log=log)
     opt = optimise(orders, truck=truck, rules=rules)
     exact = optimise(orders, truck=truck, rules=rules, exhaustive=True)
+    global FAST
+    FAST = plan_fast(orders, truck=truck, rules=rules)
     return orders, pairs, scored, log, greedy, opt, exact, truck, rules, cfg
 
 
@@ -114,6 +117,7 @@ def main():
         "greedy": [bundle_json(b, truck, rules) for b in greedy],
         "optimal": [bundle_json(b, truck, rules) for b in opt.bundles],
         "exact": [bundle_json(b, truck, rules) for b in exact.bundles],
+        "fast": [bundle_json(b, truck, rules) for b in FAST.bundles],
         "kpis": {"alone": None, "greedy": None, "optimal": opt.kpis(truck, rules), "exact": exact.kpis(truck, rules)},
         "summary": {
             "baseline": r(sum(standalone_cost(o, truck, rules) for o in orders), 0),
@@ -123,10 +127,15 @@ def main():
             "exact": r(exact.cost, 0), "exact_columns": exact.stats["columns"],
             "exact_triples": exact.stats["triples_routed"], "opt_triples": opt.stats["triples_routed"],
             "trucks_greedy": len(greedy), "trucks_optimal": opt.trucks, "trucks_exact": exact.trucks,
+            "fast": r(FAST.cost, 0), "trucks_fast": FAST.trucks, "fast_s": r(FAST.seconds, 3),
+            "exact_s": r(exact.seconds, 2), "fast_screened": FAST.stats.get("screened_pairs"),
         },
         "timeline": {"bundle": bundle_json(showcase[0], truck, rules),
                      "rows": [[k, r(s, 2), r(e, 2)] for k, s, e in showcase[1]]} if showcase else None,
     }
+    bench = Path(__file__).resolve().parent.parent / "benchmarks" / "results.json"
+    if bench.exists():
+        out["benchmark"] = json.loads(bench.read_text())
     print(json.dumps(out, separators=(",", ":")))
 
 
