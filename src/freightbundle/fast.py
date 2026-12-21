@@ -21,12 +21,11 @@ only lose bundles, never accept an illegal one.
 from __future__ import annotations
 
 import time
-from typing import Callable
+from collections.abc import Callable
 
 import numpy as np
 
 from .candidates import H3Config, h3_pairs
-from .distances import HaversineDistances
 from .model import Order, Truck
 from .routing import RouteRules
 
@@ -173,7 +172,9 @@ def screen_all_pairs(
         ia, ib = ia[m], ib[m]
         s = _estimate_saving(M[ia], M[ib], truck, rules, rf, v)
         pos = s > 0
-        IA.append(ia[pos]); IB.append(ib[pos]); S.append(s[pos])
+        IA.append(ia[pos])
+        IB.append(ib[pos])
+        S.append(s[pos])
     ia, ib, s = np.concatenate(IA), np.concatenate(IB), np.concatenate(S)
     keep = _top_k(ia, ib, s, top_k)
     return [(orders[i], orders[j]) for i, j in zip(ia[keep].tolist(), ib[keep].tolist())]

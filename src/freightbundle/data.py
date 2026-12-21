@@ -44,7 +44,7 @@ def generate_orders(
 ) -> list[Order]:
     rng = np.random.default_rng(seed)
     hubs = hubs or HUBS
-    names, lats, lngs, w = zip(*hubs)
+    _names, lats, lngs, w = zip(*hubs)
     lats, lngs, w = np.array(lats), np.array(lngs), np.array(w, dtype=float)
     k = len(hubs)
 

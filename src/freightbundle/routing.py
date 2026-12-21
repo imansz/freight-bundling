@@ -22,7 +22,7 @@ class RouteRules:
     service_hours: float = 0.75  # loading or unloading at each stop
     max_detour: float = 1.35  # an order may travel at most 35% more than direct
     max_wait_hours: float = 6.0  # a loaded truck cannot idle for days
-    drivers: DriverRules = DriverRules()
+    drivers: DriverRules = field(default_factory=DriverRules)
     distances: Distances = field(default_factory=HaversineDistances, compare=False)
 
     def km(self, a, b) -> float:

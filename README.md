@@ -8,7 +8,7 @@ Road freight in Europe runs with a lot of empty space: many trucks leave half fu
 
 The hard part is scale: there are n²/2 pairs of shipments to check, and checking a pair means solving a small routing problem with capacity, time windows, detour and driver-hours limits.
 
-This repository is a clean-room re-implementation of an approach I worked on as a data scientist at a European freight marketplace. All data here is synthetic; no company code or data is used.
+This repository is a clean-room rebuild of the load-bundling project I built as a data scientist at Alpega, a European freight marketplace, in 2022. It is rewritten from scratch in 2026. All data here is synthetic; no Alpega code or data is used.
 
 **[Interactive explainer](docs/explainer/index.html)**: eight steps on a map, from raw shipments to the final load offers, with live KPIs, merge playback, clickable offers and a speed-versus-accuracy chart. Serve it with `python -m http.server -d docs/explainer`.
 

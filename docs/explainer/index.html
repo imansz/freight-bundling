@@ -25,6 +25,7 @@ h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;line-height:1.05;m
 header{background:var(--green);color:#fff}
 header h1{font-size:clamp(32px,4.6vw,52px);max-width:22ch}
 header p{max-width:66ch;color:var(--lime);margin:14px 0 0}
+header p.origin{font-size:.9em;opacity:.8;margin-top:8px}
 .figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:28px;border-top:1px solid #ffffff40}
 .figs div{padding:14px 14px 4px 0}
 .figs b{display:block;font:700 clamp(26px,3.4vw,40px)/1.1 "Inter Tight",sans-serif}
@@ -111,6 +112,7 @@ svg text{font-family:Inter,sans-serif}
   <div class="wrap">
     <h1>How 40 part loads become 15 load offers</h1>
     <p>A freight marketplace owns no trucks. It combines shippers' part loads that travel the same way into fuller, legally drivable trips, and offers each trip to carriers and owner-drivers. This page follows the algorithm on 40 synthetic shipments across western Europe over two days.</p>
+    <p class="origin">A clean-room rebuild, on synthetic data, of the load-bundling system I built at Alpega, a European freight marketplace, in 2022.</p>
     <div class="figs" id="figs">
       <div><b>40</b><span>load offers if every shipment is offered alone</span></div>
       <div><b id="f-g">21</b><span>after the greedy merge</span></div>
@@ -133,13 +135,13 @@ svg text{font-family:Inter,sans-serif}
 
 <section class="band" style="background:var(--panel)">
   <div class="wrap how">
-    <div><h3>Prune with H3</h3><p>Hexagon indexes find the few pairs worth routing: same lane, along the way, or a return trip. On 2,000 orders this routes 14% of pairs, runs 6x faster and keeps 97% of the saving.</p></div>
+    <div><h3>Prune with H3</h3><p>Hexagon indexes find the few pairs worth routing: same lane, along the way, or a return trip. On 2,000 orders this routes 14% of pairs, runs about 3x faster and keeps 97% of the saving.</p></div>
     <div><h3>Route exactly, with real rules</h3><p>Each small bundle is routed by trying every legal stop order, checking trailer capacity, pickup windows, detours and EU driver breaks and rests. Road distances can come from OSRM.</p></div>
     <div><h3>Merge, then optimise</h3><p>A greedy merge gives a fast, explainable plan. A set-partitioning model solved with HiGHS then picks the cheapest combination of bundles and proves how close it is.</p></div>
   </div>
 </section>
 
-<footer class="band"><div class="wrap"><p>Synthetic data from a gravity model over 20 European freight hubs. Distances are straight-line × 1.25 here; a load offer is priced as a carrier would quote it, €1.60 per km plus €120 per load. Code: freightbundle (Python, h3, scipy/HiGHS).</p></div></footer>
+<footer class="band"><div class="wrap"><p>Synthetic data from a gravity model over 20 European freight hubs. Distances are straight-line × 1.25 here; a load offer is priced as a carrier would quote it, €1.60 per km plus €120 per load. Code: freightbundle (Python, h3, scipy/HiGHS), a 2026 rebuild of a 2022 Alpega project; no Alpega code or data is used.</p></div></footer>
 
 <script>
 {
@@ -313,7 +315,7 @@ function stepOrders(layer) {
   const s = D.summary;
   return `<h2>Forty part loads, forty separate trips</h2>
   <p class="lede">Each arrow is one shipper's part load: a pallet group that fills only part of a 13.6 m trailer. Offered alone, each one is a separate trip that a carrier prices on its own.</p>
-  <div class="bars">${bar("Shipments", 40, 40)}${bar("Load offers", 40, 40)}${bar("Carrier price", s.baseline, s.baseline)}</div>
+  <div class="bars">${bar("Shipments", 40, 40)}${bar("Load offers", 40, 40)}${bar("Carrier price", kpi(D.orders.map(single)).cost, kpi(D.orders.map(single)).cost)}</div>
   <p>Trucks carrying part loads run half empty. If two shipments travel roughly the same way at roughly the same time, the marketplace can offer them together as one fuller trip: cheaper for shippers, better paid kilometres for the carrier. The question is which ones, and fast enough for thousands of shipments a day.</p>
   <p class="note">Pickup windows fall over two days. Loads are 0.3 to 20 t.</p>`;
 }
@@ -345,7 +347,7 @@ function stepCand(layer) {
   <div class="bars">${bar("All pairs", all, all)}${bar("H3 candidates", n, all, "g")}${bar("Saved money", D.profitable_pairs.length, all, "c")}</div>
   <p>Three lookups, each a dictionary hit on hexagon ids:</p>
   <ul class="chk"><li>Same lane: pickups and drops in neighbouring hexagons.</li><li>On the way: the other order sits inside this order's corridor.</li><li>Return trip: the other order starts near where this one ends.</li></ul>
-  <p class="note">Here ${Math.round(100 * n / all)}% of pairs are routed. On 2,000 orders it is 14%, about 6x faster, keeping 97% of the saving.</p>`;
+  <p class="note">Here ${Math.round(100 * n / all)}% of pairs are routed. On 2,000 orders it is 14%, about 3x faster, keeping 97% of the saving.</p>`;
 }
 
 function topPairs() { return D.profitable_pairs.slice(0, 10); }

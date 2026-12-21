@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "freightbundle"
 version = "0.3.0"
-description = "Bundle European part-load freight onto shared trucks, with H3 hexagon indexing to find candidate pairs fast."
+description = "Bundle European part-load shipments into load offers for carriers, with H3 indexing, EU driver hours and a set-partitioning optimiser. A rebuild of a 2022 Alpega project."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

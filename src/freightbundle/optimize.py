@@ -43,8 +43,8 @@ from __future__ import annotations
 
 import time
 from collections import defaultdict
+from collections.abc import Iterable
 from itertools import combinations
-from typing import Iterable
 
 import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, linprog, milp
@@ -251,7 +251,7 @@ def optimise(
                 for i in k:
                     by_order[i].append(k)
         keep = {k for k in columns if len(k) == 1}
-        for i, ks in by_order.items():
+        for ks in by_order.values():
             keep.update(sorted(ks, key=lambda k: -saving[k])[:columns_per_order])
         columns = {k: columns[k] for k in keep}
 
@@ -311,4 +311,4 @@ def optimise(
         "time_solve_s": round(t_solve, 2),
     }
     return make_result(orders, chosen, len(pairs), t0, truck, rules,
-                       "optimal-exhaustive" if exhaustive else "optimal-h3", stats)
+                       "true-optimum" if exhaustive else "optimiser", stats)

@@ -7,11 +7,11 @@ import json
 
 from .bundler import bundle_exhaustive, bundle_orders
 from .candidates import H3Config, h3_pairs
+from .data import generate_orders, read_csv, write_csv
 from .distances import OSRMDistances
 from .drivers import DriverRules
 from .optimize import optimise
 from .routing import RouteRules
-from .data import generate_orders, read_csv, write_csv
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> None:
         **({"distances": OSRMDistances(base_url=a.osrm)} if a.osrm else {}),
     )
     cfg = H3Config(corridor_rings=a.corridor_rings)
-    cands = lambda os: h3_pairs(os, cfg)  # noqa: E731
+    cands = lambda os: h3_pairs(os, cfg)
     if a.exhaustive:
         res = bundle_exhaustive(orders, rules=rules)
     elif a.fast:

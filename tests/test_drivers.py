@@ -1,3 +1,5 @@
+from itertools import pairwise
+
 from freightbundle import DriverRules, Order, RouteRules, best_route
 from freightbundle.drivers import DriverClock
 from freightbundle.routing import timeline
@@ -48,6 +50,6 @@ def test_timeline_is_continuous():
     a = Order(1, (51.92, 4.48), (48.14, 11.58), 5000, 3, 0, 24)
     b = Order(2, (51.22, 4.40), (48.78, 9.18), 5000, 3, 0, 24)
     tl = timeline(best_route([a, b]))
-    for (_, _, e), (_, s, _) in zip(tl, tl[1:]):
+    for (_, _, e), (_, s, _) in pairwise(tl):
         assert abs(e - s) < 1e-9
     assert {k for k, _, _ in tl} >= {"drive", "load", "break"}

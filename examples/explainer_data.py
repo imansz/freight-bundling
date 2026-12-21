@@ -7,12 +7,19 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 from itertools import combinations
+from pathlib import Path
 
 import h3
 
-from freightbundle import H3Config, RouteRules, Truck, generate_orders, optimise, plan_fast
+from freightbundle import (
+    H3Config,
+    RouteRules,
+    Truck,
+    generate_orders,
+    optimise,
+    plan_fast,
+)
 from freightbundle.bundler import greedy_merge, score_pairs
 from freightbundle.candidates import LaneIndex, corridor, h3_pairs
 from freightbundle.data import HUBS

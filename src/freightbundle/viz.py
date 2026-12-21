@@ -6,11 +6,11 @@ import h3
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.pyplot as plt
 
-from .bundler import Result  # noqa: E402
-from .candidates import corridor  # noqa: E402
-from .data import HUBS  # noqa: E402
+from .bundler import Result
+from .candidates import corridor
+from .data import HUBS
 
 
 def plot_bundles(res: Result, path: str, top: int = 6) -> None:

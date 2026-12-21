@@ -27,8 +27,9 @@ import json
 import sqlite3
 import time
 import urllib.request
+from collections.abc import Callable, Iterable
 from itertools import permutations
-from typing import Callable, Iterable, Protocol
+from typing import Protocol
 
 import h3
 

@@ -15,12 +15,19 @@ with business rules. ``optimize.py`` measures how far from optimal it is.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Callable, Iterable
 
 from .candidates import H3Config, all_pairs, h3_pairs
 from .model import Bundle, Order, Truck
-from .routing import RouteRules, best_route, bundle_cost, direct_km, route_many, standalone_cost
+from .routing import (
+    RouteRules,
+    best_route,
+    bundle_cost,
+    direct_km,
+    route_many,
+    standalone_cost,
+)
 
 CandidateFn = Callable[[list[Order]], Iterable[tuple[Order, Order]]]
 

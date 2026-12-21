@@ -1,6 +1,12 @@
 import pytest
 
-from freightbundle import HaversineDistances, OSRMDistances, Order, RouteRules, best_route
+from freightbundle import (
+    HaversineDistances,
+    Order,
+    OSRMDistances,
+    RouteRules,
+    best_route,
+)
 
 
 class FakeOSRM:
@@ -10,7 +16,6 @@ class FakeOSRM:
         self.calls = []
 
     def __call__(self, url):
-        import h3  # noqa: F401
         from urllib.parse import parse_qs, urlsplit
 
         self.calls.append(url)

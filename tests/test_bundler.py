@@ -1,4 +1,10 @@
-from freightbundle import bundle_exhaustive, bundle_orders, generate_orders, read_csv, write_csv
+from freightbundle import (
+    bundle_exhaustive,
+    bundle_orders,
+    generate_orders,
+    read_csv,
+    write_csv,
+)
 
 
 def test_every_order_is_served_exactly_once():

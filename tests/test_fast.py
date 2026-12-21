@@ -1,4 +1,12 @@
-from freightbundle import Order, Truck, bundle_exhaustive, generate_orders, h3_pairs, plan_fast, screen_pairs
+from freightbundle import (
+    Order,
+    Truck,
+    bundle_exhaustive,
+    generate_orders,
+    h3_pairs,
+    plan_fast,
+    screen_pairs,
+)
 from freightbundle.bundler import score_pairs
 from freightbundle.routing import RouteRules
 

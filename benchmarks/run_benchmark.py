@@ -26,7 +26,13 @@ import argparse
 import json
 from pathlib import Path
 
-from freightbundle import bundle_exhaustive, bundle_orders, generate_orders, optimise, plan_fast
+from freightbundle import (
+    bundle_exhaustive,
+    bundle_orders,
+    generate_orders,
+    optimise,
+    plan_fast,
+)
 from freightbundle.viz import plot_bundles
 
 HERE = Path(__file__).resolve().parent

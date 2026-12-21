@@ -1,5 +1,5 @@
 from freightbundle import H3Config, Order, all_pairs, generate_orders, h3_pairs
-from freightbundle.candidates import corridor, cell
+from freightbundle.candidates import cell, corridor
 
 ROTTERDAM = (51.92, 4.48)
 ANTWERP = (51.22, 4.40)
