@@ -2,17 +2,23 @@
 
 **Turn shippers' part loads into fuller load offers for carriers, using Uber's H3 hexagonal grid to find which shipments are worth combining.**
 
-![1,000 synthetic shipments bundled into load offers](docs/bundles_map.png)
-
 Road freight in Europe runs with a lot of empty space: many trucks leave half full or drive home empty. A freight marketplace sees thousands of part-load shipments a day but owns no trucks. What it can do is combine shipments that travel the same way at the same time into one well-filled, legally drivable trip, and offer that trip to carriers and owner-drivers. Shippers pay less than for separate part loads, carriers get fuller trucks and fewer empty kilometres, and the road sees fewer trucks.
 
 The hard part is scale: there are n²/2 pairs of shipments to check, and checking a pair means solving a small routing problem with capacity, time windows, detour and driver-hours limits.
 
 This repository is a clean-room rebuild of the load-bundling project I built as a data scientist at Alpega, a European freight marketplace, in 2022. It is rewritten from scratch in 2026. All data here is synthetic; no Alpega code or data is used.
 
-**[One-bundle animation](docs/animation/index.html)**: one real bundle (Rotterdam→Munich plus Antwerp→Stuttgart, 38% cheaper as one load offer) through each stage: H3 candidate search, exact routing of every stop order, the driver-hours simulation and the price, then the results on 2,000 shipments.
+## One bundle, step by step
 
-**[Interactive explainer](docs/explainer/index.html)**: eight steps on a map, from raw shipments to the final load offers, with live KPIs, merge playback, clickable offers and a speed-versus-accuracy chart. Serve it with `python -m http.server -d docs/explainer`.
+![One real bundle through each stage: H3 candidate search, exact routing of every stop order, driver-hours simulation and price](docs/anim/one_bundle.gif)
+
+Two part loads, Rotterdam→Munich and Antwerp→Stuttgart, become one load offer that is 38% cheaper. The H3 grid finds that Antwerp and Stuttgart lie in the corridor of the Rotterdam→Munich trip. All six stop orders are checked for capacity, detour, pickup windows and driver hours. The winning route is then simulated under EU break and rest rules and priced. Road distances come from OSRM. An interactive version is in [`docs/animation/`](docs/animation/index.html).
+
+## At scale
+
+![40 shipments driven alone (40 trucks) next to the same shipments bundled (16 trucks), with km and price counters](docs/anim/before_after.gif)
+
+The same 40 shipments, each driven alone (left) and bundled by `plan_fast` (right): 40 trucks become 16, carrier price drops 27% and truck km 22%. On 2,000 shipments, fast mode plans in about 5 seconds and cuts the price by 49%.
 
 ## How prices are modelled
 
@@ -145,7 +151,7 @@ print(plan.summary(), plan.kpis())
 | `src/freightbundle/fast.py` | vectorised pair screening and the fast pipeline |
 | `src/freightbundle/data.py` | synthetic gravity-model orders, CSV in and out |
 | `src/freightbundle/viz.py` | static map of bundles with their H3 corridors |
-| `docs/explainer/` | interactive step-by-step explainer (`examples/explainer_data.py` builds its data) |
+| `docs/anim/` | README animations: `examples/one_bundle.py` builds the one-bundle page (`docs/animation/`), recorded to GIF with `docs/animation/record.js`; `examples/readme_animations.py` renders `before_after.gif` |
 
 ## Simplifications and next steps
 

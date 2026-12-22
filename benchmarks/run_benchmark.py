@@ -1,8 +1,7 @@
 """Speed and accuracy of each method.
 
 Usage: python benchmarks/run_benchmark.py [--sizes 500,1000,2000]
-Writes benchmarks/results.md and benchmarks/results.json (used by the
-explainer page) and docs/bundles_map.png.
+Writes benchmarks/results.md, benchmarks/results.json and docs/bundles_map.png.
 
 Methods
 -------

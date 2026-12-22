@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One freight bundle</title>
+<meta name="claude:search" content="A technical animated walkthrough of one freight bundle: two part-load shipments, Rotterdam to Munich and Antwerp to Stuttgart, combined into one truck trip. It shows the H3 hexagon cells that match the pair, every stop order with its capacity, detour, time-window and price checks, the truck driving under EU driver-hours rules, and the price formula, then results for 2,000 synthetic shipments. Looks like an engineering dashboard over a dark map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--deep:#071b30;--land:#10325a;--coast:#2b5b8c;--grid:#ffffff14;--ink:#ffffff;--mute:#9fb6cf;--sky:#8fd3ff;--pink:#ff5c8a;--line:#ffffff24}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.band{padding-block:clamp(24px,3.5vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.big{font-weight:300;line-height:1.05;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(34px,5vw,52px);max-width:22ch}
+.lede{color:var(--mute);max-width:66ch;margin:12px 0 0}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13.5px}
+.stage{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);margin-top:28px;align-items:start}
+.map{border-radius:10px;overflow:hidden;background:var(--deep);border:1px solid var(--line)}
+svg{display:block;width:100%;height:auto}
+.land{fill:var(--land);stroke:var(--coast);stroke-width:.7}
+.grat{stroke:var(--grid);stroke-width:1}
+.glab{font:400 10px "IBM Plex Mono",monospace;fill:var(--mute);opacity:.8}
+.hex{fill:var(--sky);stroke:var(--sky);stroke-width:.8}
+.hex.hit{fill:var(--pink);stroke:var(--pink)}
+.hexid{font:500 10px "IBM Plex Mono",monospace;fill:var(--ink);paint-order:stroke;stroke:var(--deep);stroke-width:3px}
+.ghost{fill:none;stroke:#ffffff80;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.route{fill:none;stroke:var(--pink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.city circle{fill:var(--deep);stroke:var(--ink);stroke-width:2}
+.city text{font:600 13px "Hanken Grotesk",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--deep);stroke-width:4px;stroke-linejoin:round}
+.city .sub{font-weight:400;fill:var(--mute)}
+.tag rect{fill:var(--sky)}.tag text{font:500 12px "IBM Plex Mono",monospace;fill:var(--deep)}
+.scalebar line{stroke:var(--mute);stroke-width:1.5}.scalebar text{font:400 10px "IBM Plex Mono",monospace;fill:var(--mute)}
+.truck .halo{fill:var(--pink);opacity:.25}.truck .dot{fill:var(--pink);stroke:var(--ink);stroke-width:2.5}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:600 15px "Hanken Grotesk",sans-serif;min-height:44px;padding:0 18px;border-radius:6px;border:1px solid var(--sky);background:transparent;color:var(--sky);cursor:pointer}
+button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+#play{background:var(--sky);color:var(--deep);min-width:96px}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px}
+.steps button{border:0;border-radius:0;padding:10px 0 0;min-height:44px;background:none;text-align:left;font-size:13px;font-weight:500;color:var(--mute);position:relative}
+.steps button::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--line)}
+.steps button i{position:absolute;left:0;top:0;height:3px;background:var(--sky);width:0}
+.steps button.on{color:var(--ink)}
+.panel h2{font-size:clamp(28px,3vw,38px)}
+.panel>p{margin:10px 0 0;max-width:48ch;color:var(--mute)}
+.fig{margin-top:20px}
+.fig[hidden]{display:none}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;font-size:14px;padding:10px 0;border-top:1px solid var(--line)}
+.kv span{color:var(--mute)}.kv b{font-weight:500;text-align:right}
+.ok{color:var(--sky)}.bad{color:var(--pink)}
+.card{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px;background:#ffffff08}
+.card .t{font-weight:600;margin-bottom:4px}
+.card .kv{border:0;padding:2px 0}
+.code{background:var(--deep);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;line-height:1.8}
+.code div{white-space:nowrap;opacity:0;transition:opacity .25s}
+.code div.in{opacity:1}
+.code .c{color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{font-weight:500;color:var(--mute);text-align:right;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;opacity:0;transition:opacity .25s}
+tr.in td{opacity:1}
+tr.best td{color:var(--pink);font-weight:600}
+td.x{color:var(--pink)}
+tr.best td.x{color:var(--pink)}
+.note{font-size:13.5px;color:var(--mute);margin-top:10px}
+.rowl{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mute)}
+.rowl b{color:var(--ink);font-weight:500}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:6px 0 12px}
+.bar span{display:block;height:100%;background:var(--sky);border-radius:5px}
+.bar.p span{background:var(--pink)}
+.clock{position:relative;height:22px;margin:8px 0 4px;border-radius:3px;overflow:hidden;background:var(--line)}
+.clock span{position:absolute;top:0;bottom:0}
+.clock .drive{background:var(--pink)}.clock .break,.clock .rest{background:var(--sky)}.clock .load{background:var(--mute)}
+.clock .head{width:2px;background:var(--ink);box-shadow:0 0 0 2px var(--deep)}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px;margin-top:14px}
+.res div{border-top:1px solid var(--sky);padding-top:8px}
+.res .big{font-size:clamp(32px,3.6vw,44px)}
+.res .big.p{color:var(--pink)}
+.res small{display:block;color:var(--mute);font-size:14px}
+.scale{background:var(--deep)}
+.scale h2{font-size:clamp(32px,4.4vw,50px);max-width:24ch}
+.scale p{max-width:66ch;margin:12px 0 0;color:var(--mute)}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:30px}
+.figs div{border-top:1px solid var(--sky);padding-top:10px}
+.figs .big{font-size:clamp(40px,5.2vw,64px);color:var(--sky)}
+.figs small{display:block;font-size:15px;color:var(--mute)}
+.price{margin-top:34px;display:grid;gap:12px}
+.price div{display:grid;grid-template-columns:10em minmax(0,1fr);gap:12px;align-items:center;font-size:15px}
+.price .l{margin:0}.price .l em{font-style:normal;display:block;font-size:13px;color:var(--mute)}
+.price .b{display:block;height:30px;background:#ffffff30;border-radius:3px}
+.price .b.half{background:var(--pink)}
+footer{color:var(--mute);font-size:14px}
+footer p{max-width:80ch;margin:0}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.city text{font-size:21px;stroke-width:6px}.city circle{r:9}.tagin{transform:scale(1.6)}.glab,.hexid{font-size:16px}.scalebar text{font-size:16px}}
+@media(max-width:600px){.code{font-size:12px}.code div{white-space:pre-wrap;padding-left:2ch;text-indent:-2ch}}
+@media(max-width:480px){th:nth-child(3),td:nth-child(3){display:none}.steps button{font-size:0}.steps button::after{content:attr(data-n);font-size:13px}.price div{grid-template-columns:minmax(0,1fr)}table{font-size:12.5px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:reduce){.code div,td{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Two part loads, one truck, 38% cheaper</h1>
+  <p class="lede">One bundle computed by the freight-bundling package, step by step: H3 candidate search, exact routing of every stop order, a driver-hours simulation and the carrier price. Road distances from OSRM. A 2026 rebuild, on synthetic data, of the load-bundling project I built at Alpega, a European freight marketplace, in 2022.</p>
+
+  <div class="stage">
+    <div>
+      <div class="map"><svg id="map" role="img" aria-label="Map of western Europe showing the bundle route"></svg></div>
+      <div class="steps" id="steps"></div>
+      <div class="ctrl"><button id="play" type="button">Pause</button><button id="replay" type="button">Replay</button></div>
+    </div>
+    <div class="panel" aria-live="polite">
+      <h2 id="ttl">Input: two part loads</h2>
+      <p id="txt"></p>
+
+      <div class="fig" id="f0">
+        <div class="card"><div class="t">Shipment A · Rotterdam → Munich</div>
+          <div class="kv"><span>Weight, floor</span><b>9,200 kg · 5.6 ldm</b><span>Pickup window</span><b>Mon 06:00–14:00</b><span>Direct road distance</span><b>836 km</b><span>Price alone</span><b><code>120 + 1.60 × 836</code> = €1,457</b></div></div>
+        <div class="card"><div class="t">Shipment B · Antwerp → Stuttgart</div>
+          <div class="kv"><span>Weight, floor</span><b>7,400 kg · 4.8 ldm</b><span>Pickup window</span><b>Mon 07:00–16:00</b><span>Direct road distance</span><b>553 km</b><span>Price alone</span><b><code>120 + 1.60 × 553</code> = €1,005</b></div></div>
+        <div class="kv"><span>Trailer limits</span><b>24,000 kg · 13.6 ldm</b><span>Two separate load offers</span><b>€2,462 · 1,389 km</b></div>
+      </div>
+
+      <div class="fig" id="f1" hidden>
+        <div class="code mono" id="code"></div>
+        <p class="note">On 2,000 shipments this index sends 14% of the 2 million possible pairs to exact routing. The other two candidate kinds are same lane (both ends in neighbouring cells) and return trip (one drop near the other's pickup).</p>
+      </div>
+
+      <div class="fig" id="f2" hidden>
+        <div class="scroll"><table id="seq"><thead><tr><th>Stop order</th><th>km</th><th>Max load</th><th>Detour A / B</th><th>Windows</th><th>Price</th></tr></thead><tbody></tbody></table></div>
+        <p class="note">Limits: 24 t and 13.6 ldm on board, each shipment at most 35% longer than direct, every pickup inside its window with driver breaks and rests. Break-even is 1,464 km: any order longer than that costs more than two loads and is cut off early.</p>
+      </div>
+
+      <div class="fig" id="f3" hidden>
+        <div class="grid2">
+          <div><div class="rowl"><span>On board</span><b id="wt">9.2 / 24 t</b></div><div class="bar"><span id="wbar"></span></div></div>
+          <div><div class="rowl"><span>Floor</span><b id="fl">5.6 / 13.6 ldm</b></div><div class="bar"><span id="fbar"></span></div></div>
+          <div><div class="rowl"><span>Since last break</span><b id="sb">0.0 / 4.5 h</b></div><div class="bar p"><span id="sbbar"></span></div></div>
+          <div><div class="rowl"><span>Driven today</span><b id="td">0.0 / 9 h</b></div><div class="bar p"><span id="tdbar"></span></div></div>
+        </div>
+        <div class="kv"><span>Clock</span><b id="clk">Mon 06:00</b><span>Odometer</span><b id="odo">0 km</b></div>
+        <div class="clock" id="clock"></div>
+        <div class="key"><span><i style="background:var(--pink)"></i>driving</span><span><i style="background:var(--sky)"></i>break or rest</span><span><i style="background:var(--mute)"></i>loading, 45 min</span></div>
+        <p class="note" id="now"></p>
+      </div>
+
+      <div class="fig" id="f4" hidden>
+        <div class="code mono">
+          <div class="in"><span class="c"># separate load offers</span></div>
+          <div class="in">(120 + 1.60 × 836) + (120 + 1.60 × 553) = €2,462</div>
+          <div class="in"><span class="c"># one bundled load offer</span></div>
+          <div class="in">120 + 1.60 × 875 = €1,520</div>
+        </div>
+        <div class="res">
+          <div><span class="big p">−38%</span><small>carrier price, €942 saved</small></div>
+          <div><span class="big">−514 km</span><small>875 km driven instead of 1,389</small></div>
+          <div><span class="big">69%</span><small>peak weight fill, 76% of floor</small></div>
+          <div><span class="big">0.44 t</span><small>CO2 saved, at 0.85 kg per truck-km</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></header>
+
+<section class="band scale"><div class="wrap">
+  <h2>The same pipeline on 2,000 shipments runs in about 5 seconds</h2>
+  <p>Synthetic part loads across 40 European freight hubs over five days, planned by the fast mode on a 4-core machine: numpy screens every pair at once, the 12 best partners per shipment are routed exactly as above, and a set-partitioning model (HiGHS) picks the cheapest set of load offers covering every shipment once. Where the true optimum can be computed, its price is within 0.1–1.3% of it.</p>
+  <div class="figs">
+    <div><span class="big">778</span><small>load offers from 2,000 shipments</small></div>
+    <div><span class="big">−49%</span><small>total carrier price</small></div>
+    <div><span class="big">550,000</span><small>truck km saved, about half</small></div>
+    <div><span class="big">467 t</span><small>CO2 saved</small></div>
+  </div>
+  <div class="price">
+    <div><p class="l">Each shipment alone<em>€2.08 million</em></p><span class="b"></span></div>
+    <div><p class="l">Bundled<em>€1.05 million</em></p><span class="b half" style="width:50.6%"></span></div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap"><p>Shipments are synthetic; no Alpega code or data is used. The bundle is computed by the package itself (Python, h3, numpy, scipy/HiGHS) with OSRM road distances, truck times 20% slower than car times and EU driver rules (Regulation 561/2006, simplified): a 45-minute break after 4.5 hours of driving and an 11-hour rest after 9 hours.</p></div></footer>
+
+<script>
+{
+const D = /*DATA*/;
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("map");
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString("en-GB");
+
+const box = {lat0: 47.2, lat1: 52.7, lng0: 1.6, lng1: 12.9};
+const kx = Math.cos(50 * Math.PI / 180), S = 100;
+const W = (box.lng1 - box.lng0) * kx * S, H = (box.lat1 - box.lat0) * S;
+const P = (lat, lng) => [(lng - box.lng0) * kx * S, (box.lat1 - lat) * S];
+svg.setAttribute("viewBox", `0 0 ${W.toFixed(1)} ${H.toFixed(1)}`);
+const el = (tag, attrs, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+const poly = pts => pts.map(([a, b]) => P(a, b).map(v => v.toFixed(1)).join(",")).join(" ");
+
+const g0 = el("g", {});
+for (const p of D.land) el("polygon", {points: poly(p), class: "land"}, g0);
+// graticule every degree
+const gg = el("g", {});
+for (let lat = 48; lat <= 52; lat++) { const y = P(lat, 0)[1]; el("line", {x1: 0, x2: W, y1: y, y2: y, class: "grat"}, gg); const t = el("text", {x: 6, y: y - 4, class: "glab"}, gg); t.textContent = lat + "°N"; }
+for (let lng = 2; lng <= 12; lng += 2) { const x = P(0, lng)[0]; el("line", {x1: x, x2: x, y1: 0, y2: H, class: "grat"}, gg); const t = el("text", {x: x + 4, y: H - 8, class: "glab"}, gg); t.textContent = lng + "°E"; }
+// scale bar: 100 km
+{ const px = 100 / 111.2 * S; const g = el("g", {class: "scalebar", transform: `translate(${(W - px - 24).toFixed(1)},${(H - 26).toFixed(1)})`});
+  el("line", {x1: 0, x2: px, y1: 0, y2: 0}, g); el("line", {x1: 0, x2: 0, y1: -5, y2: 5}, g); el("line", {x1: px, x2: px, y1: -5, y2: 5}, g);
+  const t = el("text", {x: px / 2, y: -9, "text-anchor": "middle"}, g); t.textContent = "100 km"; }
+
+const gh = el("g", {});
+const hexes = D.hexes.map(h => el("polygon", {points: poly(h.b), class: "hex" + (h.hit ? " hit" : ""), "fill-opacity": 0, "stroke-opacity": 0}, gh));
+const hexIds = [[D.orders.B.o, D.cells.Antwerp], [D.orders.B.d, D.cells.Stuttgart]].map(([ll, id]) => {
+  const [x, y] = P(ll[0], ll[1]);
+  const t = el("text", {x: x - 11, y, dy: "2.9em", class: "hexid", "text-anchor": "end", opacity: 0}, gh); t.textContent = id.slice(0, 7) + "…"; return t;
+});
+
+const pathOf = g => { const pts = g.map(([lng, lat]) => P(lat, lng)); return {pts, d: "M" + pts.map(p => p.map(v => v.toFixed(1)).join(",")).join("L")}; };
+const mk = (g, cls) => { const o = pathOf(g); o.el = el("path", {d: o.d, class: cls}); o.len = o.el.getTotalLength(); o.el.style.strokeDasharray = o.len; o.el.style.strokeDashoffset = o.len; return o; };
+const ga = mk(D.geomA, "ghost"), gb = mk(D.geomB, "ghost"), rt = mk(D.geom, "route");
+
+const cum = [0];
+for (let i = 1; i < rt.pts.length; i++) cum.push(cum[i - 1] + Math.hypot(rt.pts[i][0] - rt.pts[i - 1][0], rt.pts[i][1] - rt.pts[i - 1][1]));
+const total = cum[cum.length - 1];
+const stopsLL = [D.orders.A.o, D.orders.B.o, D.orders.B.d, D.orders.A.d].map(([a, b]) => P(a, b));
+const stopAt = stopsLL.map(s => { let bi = 0, bd = 1e9; rt.pts.forEach((p, i) => { const d = Math.hypot(p[0] - s[0], p[1] - s[1]); if (d < bd) { bd = d; bi = i; } }); return cum[bi]; });
+stopAt[0] = 0; stopAt[3] = total;
+const at = len => { let i = 1; while (i < cum.length - 1 && cum[i] < len) i++; const f = Math.min(1, Math.max(0, (len - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1))); const a = rt.pts[i - 1], b = rt.pts[i]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
+
+const cities = [["Rotterdam", D.orders.A.o, "A picks up", "end"], ["Munich", D.orders.A.d, "A drops", "end"], ["Antwerp", D.orders.B.o, "B picks up", "end"], ["Stuttgart", D.orders.B.d, "B drops", "end"]];
+for (const [n, ll, sub, anchor] of cities) {
+  const [x, y] = P(...ll), g = el("g", {class: "city"});
+  el("circle", {cx: x, cy: y, r: 6}, g);
+  const t = el("text", {x: x - 11, y, dy: "-0.3em", "text-anchor": anchor}, g); t.textContent = n;
+  const s = el("text", {x: x - 11, y, dy: "1em", class: "sub", "text-anchor": anchor}, g); s.textContent = sub;
+}
+const tag = () => { const g = el("g", {class: "tag", opacity: 0}); const gi = el("g", {class: "tagin"}, g); const r = el("rect", {rx: 3, height: 22}, gi); const t = el("text", {y: 15}, gi); return {g, r, t}; };
+const tags = [tag(), tag()];
+const truck = el("g", {class: "truck", opacity: 0});
+const halo = el("circle", {r: 16, class: "halo"}, truck);
+el("circle", {r: 7, class: "dot"}, truck);
+
+// driving schedule from the router's timeline
+const TL = D.timeline;
+const driveH = TL.filter(r => r[0] === "drive").reduce((s, r) => s + r[2] - r[1], 0);
+const secOf = r => r[0] === "drive" ? 9 * (r[2] - r[1]) / driveH : r[0] === "rest" ? 1.8 : r[0] === "break" ? 1.0 : 0.5;
+let leg = 0; const legH = [0, 0, 0]; const segs = []; let tAcc = 0;
+TL.forEach((r, i) => {
+  if (r[0] === "load" && i > 0) leg++;
+  const s = {kind: r[0], h0: r[1], h1: r[2], t0: tAcc, t1: tAcc + secOf(r), leg: Math.min(leg, 2)};
+  if (r[0] === "drive") { s.lh0 = legH[s.leg]; legH[s.leg] += r[2] - r[1]; s.lh1 = legH[s.leg]; }
+  segs.push(s); tAcc = s.t1;
+});
+const DRIVE_T = tAcc;
+const legLen = [[stopAt[0], stopAt[1]], [stopAt[1], stopAt[2]], [stopAt[2], stopAt[3]]];
+const legKm = D.legs, legKm0 = [0, D.legs[0], D.legs[0] + D.legs[1]];
+function state(t) {
+  let s = segs[segs.length - 1];
+  for (const x of segs) if (t < x.t1) { s = x; break; }
+  const f = Math.min(1, Math.max(0, (t - s.t0) / (s.t1 - s.t0)));
+  const h = s.h0 + (s.h1 - s.h0) * f;
+  let pos, km;
+  const frac = (sg, ff) => (sg.lh0 + (sg.lh1 - sg.lh0) * ff) / legH[sg.leg];
+  if (s.kind === "drive") { const q = frac(s, f); const [a, b] = legLen[s.leg]; pos = a + (b - a) * q; km = legKm0[s.leg] + legKm[s.leg] * q; }
+  else {
+    const idx = segs.indexOf(s); let prev = null; for (let j = idx - 1; j >= 0; j--) if (segs[j].kind === "drive") { prev = segs[j]; break; }
+    if (prev) { const q = frac(prev, 1); pos = legLen[prev.leg][0] + (legLen[prev.leg][1] - legLen[prev.leg][0]) * q; km = legKm0[prev.leg] + legKm[prev.leg] * q; } else { pos = 0; km = 0; }
+  }
+  const loadsDone = segs.filter(x => x.kind === "load" && x.t1 <= t + 1e-6).length;
+  let sinceBreak = 0, today = 0;
+  for (const x of segs) {
+    if (x.t0 > t) break;
+    const ff = x.t1 <= t ? 1 : f;
+    if (x.kind === "drive") { sinceBreak += (x.h1 - x.h0) * ff; today += (x.h1 - x.h0) * ff; }
+    if ((x.kind === "break" || x.kind === "rest") && x.t1 <= t) sinceBreak = 0;
+    if (x.kind === "rest" && x.t1 <= t) today = 0;
+  }
+  return {s, h, pos, km, loadsDone, sinceBreak, today};
+}
+for (const [i, kind, label] of [[0, "break", "break 0:45"], [1, "rest", "rest 11:00"]]) {
+  const s = segs.find(x => x.kind === kind); const st = state((s.t0 + s.t1) / 2); const [x, y] = at(st.pos);
+  tags[i].t.textContent = label; tags[i].seg = s; tags[i].t.setAttribute("x", 7);
+  tags[i].r.setAttribute("width", tags[i].t.getComputedTextLength() + 14);
+  tags[i].g.setAttribute("transform", `translate(${(x + 14).toFixed(1)},${(y - 30).toFixed(1)})`);
+}
+const h0 = TL[0][1], h1 = TL[TL.length - 1][2];
+$("clock").innerHTML = TL.map(r => `<span class="${r[0]}" style="left:${(100 * (r[1] - h0) / (h1 - h0)).toFixed(2)}%;width:${(100 * (r[2] - r[1]) / (h1 - h0)).toFixed(2)}%"></span>`).join("") + `<span class="head" id="head"></span>`;
+const days = ["Mon", "Tue", "Wed"];
+const hhmm = h => { const m = Math.round(h * 60), d = Math.floor(m / 1440), r = m - d * 1440; return `${days[d] || ""} ${String(Math.floor(r / 60)).padStart(2, "0")}:${String(r % 60).padStart(2, "0")}`; };
+
+// H3 candidate trace
+const C = D.cells;
+const lines = [
+  ["c", "# 1. corridor of A, H3 res 3 (edge ≈ 69 km)"],
+  ["", `path = grid_path_cells(${C.Rotterdam.slice(0, 7)}…, ${C.Munich.slice(0, 7)}…)  → ${D.pathlen} cells`],
+  ["", `corridor = path + 1 ring  → ${D.hexes.length} cells`],
+  ["c", "# 2. look up shipment B's ends"],
+  ["", `cell(Antwerp)   = ${C.Antwerp.slice(0, 7)}…  in corridor ✓`],
+  ["", `cell(Stuttgart) = ${C.Stuttgart.slice(0, 7)}…  in corridor ✓`],
+  ["c", "# 3. emit candidate"],
+  ["", "pair(A, B, kind=\"corridor\")  → route it exactly"]
+];
+$("code").innerHTML = lines.map(([c, s]) => `<div${c ? ' class="c"' : ""}>${s.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join("");
+const codeLines = [...$("code").children];
+
+// stop-order table
+const ab = {Rotterdam: "Rdm", Antwerp: "Ant", Stuttgart: "Stu", Munich: "Mun"};
+const okSeq = D.seqs2.filter(q => q.time && q.detA <= 35 && q.detB <= 35);
+const bestKm = Math.min(...okSeq.map(q => q.km));
+$("seq").tBodies[0].innerHTML = D.seqs2.map(q => {
+  const legal = q.time && q.detA <= 35 && q.detB <= 35, best = legal && q.km === bestKm;
+  return `<tr class="${best ? "best" : ""}"><td>${q.stops.map(s => ab[s]).join("→")}</td><td>${fmt(q.km)}</td><td>${q.t} t</td><td${q.detA > 35 || q.detB > 35 ? ' class="x"' : ""}>${q.detA}% / ${q.detB}%</td><td${q.time ? "" : ' class="x"'}>${q.time ? "ok" : "missed"}</td><td>€${fmt(q.cost)}</td></tr>`;
+}).join("");
+const rows = [...$("seq").tBodies[0].rows];
+
+const SC = [
+  {n: "Input", d: 5, t: "Input: two part loads", p: "Each shipment has a weight, a floor length in loading metres and a pickup window. Offered alone, a carrier prices each as its own trip: €120 per load plus €1.60 per km."},
+  {n: "H3 search", d: 6, t: "Candidate search on the H3 grid", p: "Routing every pair is quadratic, so pairs are first matched on Uber's H3 hexagon grid. Here shipment B's pickup and drop both fall in the corridor of hexagons along shipment A's trip."},
+  {n: "Routing", d: 6, t: "Exact routing: every stop order", p: "A pair can be served in six orders that pick up before they drop. Each is checked against every limit, and the cheapest legal one wins."},
+  {n: "Simulation", d: DRIVE_T + 0.6, t: "Simulation: load and driver hours", p: "The winning order is simulated hour by hour. The truck may start any time in A's window, and EU rules force a break after 4.5 h of driving and an 11 h rest after 9 h."},
+  {n: "Price", d: 6, t: "Price: one load offer instead of two", p: "The marketplace offers the bundle to carriers as one load. The two shippers share a price 38% below their separate loads."}
+];
+let start = 0; SC.forEach(s => { s.t0 = start; start += s.d; s.t1 = start; });
+const END = start;
+$("steps").innerHTML = SC.map((s, i) => `<button type="button" id="st${i}" data-n="${i + 1}"><i></i>${i + 1}. ${s.n}</button>`).join("");
+const stepBtns = SC.map((s, i) => $("st" + i));
+
+const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+let cur = -1;
+function render(T) {
+  const k = SC.findIndex(s => T < s.t1); const i = k < 0 ? SC.length - 1 : k; const sc = SC[i]; const t = T - sc.t0;
+  if (i !== cur) {
+    cur = i; $("ttl").textContent = sc.t; $("txt").textContent = sc.p;
+    for (let j = 0; j < 5; j++) $("f" + j).hidden = j !== i;
+    stepBtns.forEach((b, j) => b.classList.toggle("on", j === i));
+  }
+  stepBtns.forEach((b, j) => b.firstChild.style.width = (100 * ease((T - SC[j].t0) / SC[j].d)).toFixed(1) + "%");
+
+  const gp = i === 0 ? ease(t / 2.6) : 1;
+  for (const g of [ga, gb]) { g.el.style.strokeDasharray = i === 0 ? g.len : "5 6"; g.el.style.strokeDashoffset = i === 0 ? g.len * (1 - gp) : 0; g.el.style.opacity = i >= 3 ? 0.4 : 1; }
+
+  const hp = i === 1 ? ease(t / 2) : i === 2 ? 1 - ease(t / 1.2) : 0;
+  hexes.forEach((h, j) => { const d = D.hexes[j]; h.setAttribute("fill-opacity", (hp * (d.hit ? 0.55 : d.path ? 0.2 : 0.08)).toFixed(3)); h.setAttribute("stroke-opacity", (hp * (d.hit ? 1 : 0.6)).toFixed(3)); });
+  hexIds.forEach(tx => tx.setAttribute("opacity", i === 1 ? ease((t - 3) / 0.6) : 0));
+  codeLines.forEach((ln, j) => ln.classList.toggle("in", i > 1 || (i === 1 && t > 0.3 + j * 0.55)));
+
+  rows.forEach((r, j) => r.classList.toggle("in", i > 2 || (i === 2 && t > 0.3 + j * 0.5)));
+  const rp = i < 2 ? 0 : i === 2 ? ease((t - 3.6) / 1.8) : 1;
+  rt.el.style.strokeDashoffset = rt.len * (1 - rp);
+
+  const dt = i === 3 ? t : i > 3 ? DRIVE_T : 0;
+  const st = state(Math.min(dt, DRIVE_T - 1e-6));
+  truck.setAttribute("opacity", i >= 3 ? 1 : 0);
+  const [x, y] = i > 3 ? at(total) : at(st.pos);
+  truck.setAttribute("transform", `translate(${x.toFixed(1)},${y.toFixed(1)})`);
+  halo.setAttribute("r", (13 + 4 * Math.sin(T * 4)).toFixed(1));
+  tags.forEach(tg => tg.g.setAttribute("opacity", i > 3 || (i === 3 && dt >= tg.seg.t0) ? 1 : 0));
+
+  if (i === 3) {
+    const onboard = [[0, 0], [9.2, 5.6], [16.6, 10.4], [9.2, 5.6], [0, 0]][Math.min(4, st.loadsDone)];
+    const [w, f] = onboard;
+    $("wt").textContent = `${w.toFixed(1)} / 24 t`; $("wbar").style.width = (100 * w / 24).toFixed(1) + "%";
+    $("fl").textContent = `${f.toFixed(1)} / 13.6 ldm`; $("fbar").style.width = (100 * f / 13.6).toFixed(1) + "%";
+    $("sb").textContent = `${st.sinceBreak.toFixed(1)} / 4.5 h`; $("sbbar").style.width = (100 * Math.min(1, st.sinceBreak / 4.5)).toFixed(1) + "%";
+    $("td").textContent = `${st.today.toFixed(1)} / 9 h`; $("tdbar").style.width = (100 * Math.min(1, st.today / 9)).toFixed(1) + "%";
+    $("clk").textContent = hhmm(st.h); $("odo").textContent = fmt(st.km) + " km";
+    $("head").style.left = (100 * (st.h - h0) / (h1 - h0)).toFixed(2) + "%";
+    const k2 = st.s.kind;
+    $("now").textContent = k2 === "break" ? "Break: 4.5 h driven since the last one."
+      : k2 === "rest" ? "Daily rest: 9 h driven today. The rest ends Tue 05:00."
+      : k2 === "load" ? ["Loading A in Rotterdam.", "Loading B in Antwerp.", "Unloading B in Stuttgart.", "Unloading A in Munich. Route complete: 875 km."][Math.min(3, st.loadsDone)]
+      : ["", "Leg 1: Rotterdam → Antwerp, 99 km.", "Leg 2: Antwerp → Stuttgart, 553 km.", "Leg 3: Stuttgart → Munich, 223 km."][Math.min(3, st.loadsDone)];
+  }
+}
+
+let T = 0, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, last = null;
+const btn = $("play");
+const setBtn = () => btn.textContent = playing ? "Pause" : "Play";
+function frame(ts) {
+  if (playing) { if (last != null) T = Math.min(END, T + (ts - last) / 1000); if (T >= END) playing = false; setBtn(); }
+  last = ts; render(T); requestAnimationFrame(frame);
+}
+btn.onclick = () => { if (T >= END) T = 0; playing = !playing; setBtn(); };
+$("replay").onclick = () => { T = 0; playing = true; setBtn(); };
+stepBtns.forEach((b, j) => b.onclick = () => { T = SC[j].t0 + 0.001; playing = true; setBtn(); });
+if (!playing) T = SC[0].t0 + 3;
+setBtn();
+window.__seek = s => { T = s; playing = false; render(T); setBtn(); };
+window.__scenes = SC.map(s => [s.t0, s.t1]);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

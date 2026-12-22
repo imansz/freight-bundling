@@ -1,19 +1,15 @@
-"""Render the README animations (GIFs) from real runs of the package.
+"""Render docs/anim/before_after.gif from a real run of the package.
 
-    python examples/readme_animations.py            # writes docs/anim/*.gif
+    python examples/readme_animations.py
 
-Three variants, each from the same code the benchmarks use:
-
-* funnel.gif     60 shipments: all pairs -> H3 candidates -> money-saving pairs -> load offers
-* before_after.gif  40 shipments driven alone versus bundled
-* greedy_vs_opt.gif 14 shipments: greedy merge, then the optimiser finds a cheaper plan
+40 synthetic shipments around 20 western-European hubs, planned with
+``plan_fast``: each shipment driven alone (left) next to the bundled load
+offers (right), with km and carrier price counting up as the trucks drive.
 """
 
 from __future__ import annotations
 
-import argparse
 import json
-import sys
 from pathlib import Path
 
 import h3
@@ -25,23 +21,21 @@ import numpy as np
 from matplotlib.collections import LineCollection, PolyCollection
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from explainer_data import HUB_SUBSET
-
 from freightbundle import (
     RouteRules,
     Truck,
-    bundle_orders,
     generate_orders,
-    h3_pairs,
-    optimise,
     plan_fast,
 )
-from freightbundle.bundler import score_pairs
+from freightbundle.data import HUBS
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "anim"
-EUROPE = json.loads((ROOT / "docs" / "explainer" / "europe.json").read_text())
+EUROPE = json.loads((ROOT / "docs" / "anim" / "europe.json").read_text())
+REGION = {"Rotterdam", "Antwerp", "Duisburg", "Cologne", "Frankfurt", "Paris", "Lille",
+          "Hamburg", "Munich", "Stuttgart", "Lyon", "Milan", "Brussels", "Amsterdam",
+          "Nuremberg", "Leipzig", "Berlin", "Prague", "Zurich", "Bremen"}
+HUB_SUBSET = [h for h in HUBS if h[0] in REGION]
 
 BG, LAND, COAST = "#0a2540", "#10325a", "#2b5b8c"
 SKY, PINK, WHITE, MUTE = "#8fd3ff", "#ff5c8a", "#ffffff", "#9fb6cf"
@@ -154,76 +148,6 @@ def partial_path(pts, f):
 EXT = (-1.0, 15.5, 44.6, 54.2)
 
 
-# -- variant 1: the funnel ---------------------------------------------------
-def funnel(orders, plan, cand, good):
-    mids = {o.id: xy(((o.origin[0] + o.destination[0]) / 2, (o.origin[1] + o.destination[1]) / 2)) for o in orders}
-    ids = [o.id for o in orders]
-    allp = [(a, b) for i, a in enumerate(ids) for b in ids[i + 1:]]
-    cand = {tuple(sorted(p)) for p in cand}
-    good = {tuple(sorted(p)) for p in good}
-    hx = hexes(orders)
-    n = len(orders)
-    T = 13.0
-    frames = []
-    for k in range(int(T * FPS)):
-        t = k / FPS
-        fig = new_fig()
-        ax = map_axes(fig, [0.30, 0.0, 0.70, 1.0], EXT)
-        if 3.0 <= t < 9.2:
-            a = phase(t, 3.0, 3.8) * (1 - phase(t, 8.4, 9.2))
-            ax.add_collection(PolyCollection(hx, facecolors=SKY, edgecolors=SKY, alpha=0.10 * a + 0.0, linewidths=0.6))
-        ship_a = phase(t, 0.0, 1.0) * (1 - 0.9 * phase(t, 8.2, 9.0))
-        arrows(ax, orders, alpha=max(0.06, ship_a))
-        # pair web
-        if 1.4 <= t < 9.0:
-            grow = phase(t, 1.4, 2.6)
-            drop1 = phase(t, 3.6, 4.6)
-            drop2 = phase(t, 5.8, 6.8)
-            fade = 1 - phase(t, 8.2, 9.0)
-            m = int(len(allp) * grow)
-            segs_all = [[mids[a], mids[b]] for a, b in allp[:m] if (a, b) not in cand]
-            segs_c = [[mids[a], mids[b]] for a, b in allp[:m] if (a, b) in cand and (a, b) not in good]
-            segs_g = [[mids[a], mids[b]] for a, b in allp[:m] if (a, b) in good]
-            ax.add_collection(LineCollection(segs_all, colors=MUTE, linewidths=0.35, alpha=0.30 * (1 - drop1) * fade))
-            ax.add_collection(LineCollection(segs_c, colors=SKY if drop1 > 0 else MUTE, linewidths=0.5,
-                                             alpha=(0.30 + 0.25 * drop1) * (1 - drop2) * fade))
-            ax.add_collection(LineCollection(segs_g, colors=PINK if drop2 > 0 else (SKY if drop1 > 0 else MUTE),
-                                             linewidths=0.6 + 0.4 * drop2, alpha=(0.30 + 0.4 * drop1) * fade))
-        # bundles
-        if t >= 8.6:
-            f = phase(t, 8.6, 10.6)
-            for b in plan.bundles:
-                if len(b.orders) < 2:
-                    continue
-                p, _ = partial_path(route_xy(b), f)
-                ax.plot(p[:, 0], p[:, 1], color=PINK, lw=1.8, solid_capstyle="round", solid_joinstyle="round")
-        # counter
-        if t < 1.4:
-            counter(fig, f"{n}", "shipments posted")
-        elif t < 3.6:
-            counter(fig, f"{len(allp):,}", "pairs could be combined")
-        elif t < 5.8:
-            counter(fig, f"{len(cand):,}", f"pairs left after H3 ({100 * len(cand) / len(allp):.0f}%)", SKY)
-        elif t < 8.6:
-            counter(fig, f"{len(good):,}", "pairs save money when routed", PINK)
-        else:
-            counter(fig, f"{n} \u2192 {plan.trucks}", "load offers", PINK)
-            fig.text(0.035, 0.62, f"\u2212{plan.saving_pct:.0f}%", color=WHITE, fontsize=30, va="top")
-            fig.text(0.035, 0.535, "carrier price", color=MUTE, fontsize=12.5, va="top")
-        bars = [(len(allp), "all pairs", MUTE, 1.4), (len(cand), "after H3 filter", SKY, 3.6),
-                (len(good), "save money when routed", PINK, 5.8)]
-        for i, (v, lab, col, a0) in enumerate(bars):
-            a = phase(t, a0, a0 + 0.6)
-            if a <= 0:
-                continue
-            y = 0.40 - i * 0.105
-            fig.add_artist(plt.Rectangle((0.035, y), 0.23 * v / len(allp) * a, 0.032, color=col, transform=fig.transFigure))
-            fig.text(0.035, y - 0.012, f"{v:,}  {lab}", color=MUTE, fontsize=11, va="top")
-        frames.append(grab(fig))
-        plt.close(fig)
-    return frames
-
-
 # -- variant 2: before / after -------------------------------------------------
 def before_after(orders, plan, truck):
     alone_routes = [[xy(o.origin), xy(o.destination)] for o in orders]
@@ -260,85 +184,11 @@ def before_after(orders, plan, truck):
     return frames
 
 
-# -- variant 3: greedy versus optimiser ---------------------------------------
-def greedy_vs_opt(orders, greedy, opt, cand):
-    ext = (min(o[1] for x in orders for o in (x.origin, x.destination)) - 1.3,
-           max(o[1] for x in orders for o in (x.origin, x.destination)) + 1.3,
-           min(o[0] for x in orders for o in (x.origin, x.destination)) - 0.8,
-           max(o[0] for x in orders for o in (x.origin, x.destination)) + 0.8)
-    hx = hexes(orders)
-    mids = {o.id: xy(((o.origin[0] + o.destination[0]) / 2, (o.origin[1] + o.destination[1]) / 2)) for o in orders}
-    gb = sorted([b for b in greedy.bundles if len(b.orders) > 1], key=lambda b: -sum(len(x.route) for x in [b]))
-    ob = [b for b in opt.bundles if len(b.orders) > 1]
-    T = 13.0
-    frames = []
-    for k in range(int(T * FPS)):
-        t = k / FPS
-        fig = new_fig()
-        ax = map_axes(fig, [0.30, 0.02, 0.70, 0.96], ext)
-        ha = phase(t, 1.2, 2.0) * (1 - phase(t, 4.0, 4.8))
-        if ha > 0:
-            ax.add_collection(PolyCollection(hx, facecolors=SKY, edgecolors=SKY, alpha=0.14 * ha, linewidths=0.8))
-            segs = [[mids[a.id if hasattr(a, "id") else a], mids[b.id if hasattr(b, "id") else b]] for a, b in cand]
-            ax.add_collection(LineCollection(segs, colors=SKY, linewidths=0.8, alpha=0.6 * ha))
-        arrows(ax, orders, alpha=0.9 - 0.6 * phase(t, 4.0, 5.0), lw=1.3)
-        # greedy bundles appear one by one
-        for i, b in enumerate(gb):
-            a0 = 4.2 + i * 0.45
-            if t < a0:
-                continue
-            p, _ = partial_path(route_xy(b), phase(t, a0, a0 + 0.5))
-            opt_on = phase(t, 8.0, 8.8)
-            ax.plot(p[:, 0], p[:, 1], color=SKY, lw=2.2 - 1.2 * opt_on, alpha=1 - 0.65 * opt_on,
-                    ls=(0, (4, 3)) if opt_on > 0.5 else "-")
-        for i, b in enumerate(ob):
-            a0 = 8.4 + i * 0.35
-            if t < a0:
-                continue
-            p, _ = partial_path(route_xy(b), phase(t, a0, a0 + 0.6))
-            ax.plot(p[:, 0], p[:, 1], color=PINK, lw=2.6, solid_capstyle="round")
-        # numbers
-        if t < 4.2:
-            counter(fig, f"{len(orders)} shipments", f"{len(cand)} candidate pairs on the H3 grid" if t > 1.2 else "posted")
-        else:
-            gm = phase(t, 4.2, 4.2 + 0.45 * len(gb))
-            fig.text(0.035, 0.9, "greedy", color=SKY, fontsize=13, va="top")
-            fig.text(0.035, 0.84, f"{greedy.trucks} offers", color=SKY, fontsize=26, va="top", alpha=0.35 + 0.65 * gm)
-            fig.text(0.035, 0.76, f"\u2212{greedy.saving_pct:.0f}% price", color=SKY, fontsize=15, va="top", alpha=0.35 + 0.65 * gm)
-            if t > 8.0:
-                a = phase(t, 8.0, 8.8)
-                fig.text(0.035, 0.6, "optimiser", color=PINK, fontsize=13, va="top", alpha=a)
-                fig.text(0.035, 0.54, f"{opt.trucks} offers", color=PINK, fontsize=26, va="top", alpha=a)
-                fig.text(0.035, 0.46, f"\u2212{opt.saving_pct:.0f}% price", color=PINK, fontsize=15, va="top", alpha=a)
-                fig.text(0.035, 0.35, f"{100 * (1 - opt.cost / greedy.cost):.0f}% cheaper than greedy", color=WHITE,
-                         fontsize=12.5, va="top", alpha=phase(t, 10.0, 10.6))
-        frames.append(grab(fig))
-        plt.close(fig)
-    return frames
-
-
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--only", choices=["funnel", "before_after", "greedy_vs_opt"])
-    args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     truck, rules = Truck(), RouteRules()
-
-    orders = generate_orders(60, seed=6, horizon_hours=48, hubs=HUB_SUBSET)
-    plan = plan_fast(orders, truck=truck, rules=rules)
-    if args.only in (None, "funnel"):
-        cand = [(a.id, b.id) for a, b in h3_pairs(orders)]
-        good = [(s.a.id, s.b.id) for s in score_pairs(orders, list(h3_pairs(orders)), truck, rules)]
-        save_gif(funnel(orders, plan, cand, good), OUT / "funnel.gif")
-    if args.only in (None, "before_after"):
-        mid = generate_orders(40, seed=6, horizon_hours=48, hubs=HUB_SUBSET)
-        save_gif(before_after(mid, plan_fast(mid, truck=truck, rules=rules), truck), OUT / "before_after.gif")
-    if args.only in (None, "greedy_vs_opt"):
-        small = generate_orders(14, seed=17, horizon_hours=24, hubs=HUB_SUBSET)
-        greedy = bundle_orders(small, truck=truck, rules=rules)
-        opt = optimise(small, truck=truck, rules=rules, exhaustive=True)
-        cand = [(a.id, b.id) for a, b in h3_pairs(small)]
-        save_gif(greedy_vs_opt(small, greedy, opt, cand), OUT / "greedy_vs_opt.gif")
+    orders = generate_orders(40, seed=6, horizon_hours=48, hubs=HUB_SUBSET)
+    save_gif(before_after(orders, plan_fast(orders, truck=truck, rules=rules), truck), OUT / "before_after.gif")
 
 
 if __name__ == "__main__":
