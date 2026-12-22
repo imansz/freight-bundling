@@ -87,7 +87,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 footer{color:var(--mute);font-size:14px}
 footer p{max-width:80ch;margin:0}
 @media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.city text{font-size:24px;stroke-width:6px}.city circle{r:9}.tagin{transform:scale(1.7)}}
+@media(max-width:600px){.city text{font-size:21px;stroke-width:6px}.city circle{r:9}.tagin{transform:scale(1.7)}}
 @media(max-width:480px){.steps button{font-size:0}.steps button::after{content:attr(data-n);font-size:13px}.price div{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.bar span,.seq li{transition:none}}
 </style>
@@ -206,8 +206,8 @@ for (const [n, ll, sub, side] of cities) {
   const [x, y] = P(...ll), g = el("g", {class: "city"});
   el("circle", {cx: x, cy: y, r: 6}, g);
   const anchor = side < 0 ? "end" : "start", dx = side < 0 ? -11 : 11;
-  const t = el("text", {x: x + dx, y: y - 2, "text-anchor": n === "Munich" ? "end" : anchor}, g); t.textContent = n;
-  const s = el("text", {x: x + dx, y: y + 14, class: "sub", "text-anchor": n === "Munich" ? "end" : anchor}, g); s.textContent = sub;
+  const t = el("text", {x: x + dx, y: y, dy: "-0.3em", "text-anchor": n === "Munich" ? "end" : anchor}, g); t.textContent = n;
+  const s = el("text", {x: x + dx, y: y, dy: "1em", class: "sub", "text-anchor": n === "Munich" ? "end" : anchor}, g); s.textContent = sub;
   if (n === "Munich") { t.setAttribute("x", x - 11); s.setAttribute("x", x - 11); }
 }
 // stop tags (break, rest) placed on the route later
@@ -266,7 +266,7 @@ function state(t) { // t in seconds into the drive scene
 for (const [i, kind, label] of [[0, "break", "45 min break"], [1, "rest", "11 h rest"]]) {
   const s = segs.find(x => x.kind === kind); const st = state((s.t0 + s.t1) / 2); const [x, y] = at(st.pos);
   tags[i].t.textContent = label; tags[i].kind = kind; tags[i].seg = s;
-  const w = label.length * 7.4 + 14; tags[i].r.setAttribute("width", w); tags[i].t.setAttribute("x", 7);
+  const w = tags[i].t.getComputedTextLength() + 14; tags[i].r.setAttribute("width", w); tags[i].t.setAttribute("x", 7);
   tags[i].g.setAttribute("transform", `translate(${(x + 14).toFixed(1)},${(y - 30).toFixed(1)})`);
 }
 // clock bar
