@@ -10,7 +10,7 @@ The hard part is scale: there are n²/2 pairs of shipments to check, and checkin
 
 This repository is a clean-room rebuild of the load-bundling project I built as a data scientist at Alpega, a European freight marketplace, in 2022. It is rewritten from scratch in 2026. All data here is synthetic; no Alpega code or data is used.
 
-**[One-bundle animation](docs/animation/index.html)**: a short animation of one real bundle (Rotterdam→Munich plus Antwerp→Stuttgart, 38% cheaper as one load offer), then the results on 2,000 shipments.
+**[One-bundle animation](docs/animation/index.html)**: one real bundle (Rotterdam→Munich plus Antwerp→Stuttgart, 38% cheaper as one load offer) through each stage: H3 candidate search, exact routing of every stop order, the driver-hours simulation and the price, then the results on 2,000 shipments.
 
 **[Interactive explainer](docs/explainer/index.html)**: eight steps on a map, from raw shipments to the final load offers, with live KPIs, merge playback, clickable offers and a speed-versus-accuracy chart. Serve it with `python -m http.server -d docs/explainer`.
 
