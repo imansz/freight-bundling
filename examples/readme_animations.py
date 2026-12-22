@@ -26,9 +26,9 @@ from matplotlib.collections import LineCollection, PolyCollection
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from explainer_data import HUB_SUBSET  # noqa: E402
+from explainer_data import HUB_SUBSET
 
-from freightbundle import (  # noqa: E402
+from freightbundle import (
     RouteRules,
     Truck,
     bundle_orders,
@@ -37,7 +37,7 @@ from freightbundle import (  # noqa: E402
     optimise,
     plan_fast,
 )
-from freightbundle.bundler import score_pairs  # noqa: E402
+from freightbundle.bundler import score_pairs
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "anim"
@@ -254,7 +254,7 @@ def before_after(orders, plan, truck):
             a = phase(t, 7.2, 7.8)
             fig.text(0.75, 0.08, f"\u2212{plan.saving_pct:.0f}% price  \u00b7  \u2212{100 * (1 - plan.km / alone_km):.0f}% km",
                      color=PINK, fontsize=17, ha="center", alpha=a,
-                     bbox=dict(boxstyle="round,pad=0.4", fc=BG, ec=PINK, alpha=a))
+                     bbox={"boxstyle": "round,pad=0.4", "fc": BG, "ec": PINK, "alpha": a})
         frames.append(grab(fig))
         plt.close(fig)
     return frames
